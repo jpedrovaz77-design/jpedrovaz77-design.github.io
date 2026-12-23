@@ -958,10 +958,15 @@
 
     /* comparação */
     function setCompare(on) {
-      state.cmp = on; stage.classList.toggle('bt-pw-cmp', on);
-      if (on) { state.A = lookNow(); paintA = paint; hideHint(); toast('Lado A guardado. Escolha outra cor ou textura para o lado B e arraste a imagem para comparar.'); }
-      split.style.left = (state.split * 100) + '%';
-      crossfade(); syncUI(); requestAnimationFrame(compositeAll); /* desenho completo no quadro seguinte: não soma com o crossfade */
+      state.cmp = on;
+      if (on) { state.A = lookNow(); paintA = paint; }
+      crossfade();
+      /* o resto em tarefas curtas separadas: estilos/legendas, depois o desenho completo */
+      setTimeout(function () {
+        stage.classList.toggle('bt-pw-cmp', state.cmp); split.style.left = (state.split * 100) + '%'; syncUI();
+        if (state.cmp) { hideHint(); toast('Lado A guardado. Escolha outra cor ou textura para o lado B e arraste a imagem para comparar.'); }
+        requestAnimationFrame(compositeAll);
+      }, 0);
     }
     var dragS = false;
     split.addEventListener('pointerdown', function (e) { dragS = true; split.setPointerCapture(e.pointerId); e.preventDefault(); });

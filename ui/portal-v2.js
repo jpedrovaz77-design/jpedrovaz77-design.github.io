@@ -1,21 +1,29 @@
 /* Barrado Treze — portal da administração no site público.
-   A entrada exige a senha do proprietário (verificada por PBKDF2-SHA256; a senha não fica no código).
+   A entrada exige a senha do proprietário (PBKDF2-SHA256, 600 mil iterações; a senha não fica no código).
+   Bloqueio crescente após 5 erros (1, 5, 15 e 60 min, persiste ao recarregar); sessão expira ao fechar o navegador,
+   após 30 min sem uso ou após 8 h.
    Fora da plataforma não há servidor: os dados da administração ficam guardados neste navegador. */
 
 (function(){
   "use strict";
-  var SALT="0af8ffd875a62524f4020471ddb22b50",ITER=210000,HASH="ebfb9a5b4561606634624a42c9fa93deeb9e6bf49a8aeb4834b008950229ae6f",KEY="bt-portal-v1",TTL=12*3600*1000;
-  try{ if(sessionStorage.getItem("bt-admin-saiu")) localStorage.removeItem(KEY); }catch(e){}
+  var SALT="7a6897e02701f373faca85e58f6ac399",ITER=600000,HASHES=["6b221bd8a00e96994922251a54c5721328839e3ad1313b9c6e1b3a80b2248904","77c26e559c60bcea9793f5d8b7f949ac1222476ca2ce33de59ffab2475e703c9"],KEY="bt-portal-v2",LK="bt-portal-lock-v2",IDLE=30*60*1000,MAXS=8*3600*1000;
+  try{ localStorage.removeItem("bt-portal-v1"); if(sessionStorage.getItem("bt-admin-saiu")) sessionStorage.removeItem(KEY); }catch(e){}
   var done; window.__btPortalOk=new Promise(function(r){done=r;});
-  function valid(){ try{ var v=JSON.parse(localStorage.getItem(KEY)||"null"); return !!(v&&v.h===HASH&&v.exp>Date.now()); }catch(e){ return false; } }
+  function valid(){ try{ var v=JSON.parse(sessionStorage.getItem(KEY)||"null"), n=Date.now(); return !!(v&&HASHES.indexOf(v.h)>=0&&n-v.t<IDLE&&n-v.s<MAXS); }catch(e){ return false; } }
+  function touch(){ try{ var v=JSON.parse(sessionStorage.getItem(KEY)||"null"); if(v){ v.t=Date.now(); sessionStorage.setItem(KEY,JSON.stringify(v)); } }catch(e){} }
+  function lock(){ try{ return JSON.parse(localStorage.getItem(LK)||"null")||{f:0,u:0,r:0}; }catch(e){ return {f:0,u:0,r:0}; } }
+  function setLock(l){ try{ localStorage.setItem(LK,JSON.stringify(l)); }catch(e){} }
+  var STEPS=[60e3,300e3,900e3,3600e3];
   function hex(b){ return Array.prototype.map.call(new Uint8Array(b),function(x){return ("0"+x.toString(16)).slice(-2);}).join(""); }
   async function check(pw){
     var enc=new TextEncoder(), k=await crypto.subtle.importKey("raw",enc.encode(pw),"PBKDF2",false,["deriveBits"]);
     var salt=new Uint8Array(SALT.match(/../g).map(function(x){return parseInt(x,16);}));
     var bits=await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt:salt,iterations:ITER},k,256);
-    return hex(bits)===HASH;
+    var h=hex(bits); return HASHES.indexOf(h)>=0?h:null;
   }
-  if(valid()){ done(); return; }
+  function guardIdle(){ ["click","keydown","scroll","touchstart"].forEach(function(t){ addEventListener(t,touch,{passive:true}); });
+    setInterval(function(){ if(!valid()){ try{ sessionStorage.removeItem(KEY); }catch(e){} location.reload(); } },60000); }
+  if(valid()){ touch(); guardIdle(); done(); return; }
   var css="#btp{position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;padding:1.5rem;background:radial-gradient(1200px 600px at 50% -10%,#24408f 0%,#0f2150 55%,#0a1838 100%);font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#fff}"+
    "#btp .c{width:100%;max-width:400px;text-align:center;background:rgba(255,255,255,.06);border:1px solid rgba(233,185,73,.35);border-radius:28px;padding:2.2rem 1.6rem 1.8rem;box-shadow:0 30px 70px -30px rgba(0,0,0,.6)}"+
    "#btp .k{font-size:.7rem;letter-spacing:.3em;text-transform:uppercase;color:#e9b949;font-weight:700}#btp h1{font-size:1.6rem;letter-spacing:-.03em;margin:.5rem 0 .4rem}"+
@@ -31,16 +39,16 @@
       '<label for="btp-pw">Senha</label><input id="btp-pw" type="password" autocomplete="current-password" required>'+
       '<button type="submit">Entrar</button><div class="e" role="alert" aria-live="assertive"></div><a href="'+home+'">← Voltar para a loja</a></form>';
     document.body.appendChild(d);
-    var f=d.querySelector("form"), i=d.querySelector("input"), b=d.querySelector("button"), e=d.querySelector(".e"), fails=0, until=0;
+    var f=d.querySelector("form"), i=d.querySelector("input"), b=d.querySelector("button"), e=d.querySelector(".e");
     i.focus();
     f.addEventListener("submit",async function(ev){
       ev.preventDefault();
-      if(Date.now()<until){ e.textContent="Muitas tentativas. Aguarde alguns segundos."; return; }
+      var L=lock(); if(Date.now()<L.u){ var m=Math.ceil((L.u-Date.now())/60000); e.textContent="Muitas tentativas erradas. Tente de novo em "+m+" min."; return; }
       if(!i.value){ e.textContent="Digite a senha."; i.focus(); return; }
       b.disabled=true; b.textContent="Verificando…"; e.textContent="";
-      var ok=false; try{ ok=await check(i.value); }catch(x){ ok=false; }
-      if(ok){ try{ localStorage.setItem(KEY,JSON.stringify({h:HASH,exp:Date.now()+TTL})); sessionStorage.removeItem("bt-admin-saiu"); }catch(x){} d.remove(); st.remove(); done(); return; }
-      fails++; if(fails>=5){ until=Date.now()+30000; fails=0; }
+      var ok=null; try{ ok=await check(i.value); }catch(x){ ok=null; }
+      if(ok){ var n=Date.now(); try{ sessionStorage.setItem(KEY,JSON.stringify({h:ok,s:n,t:n})); sessionStorage.removeItem("bt-admin-saiu"); }catch(x){} setLock({f:0,u:0,r:0}); i.value=""; d.remove(); st.remove(); guardIdle(); done(); return; }
+      L.f++; if(L.f>=5){ L.u=Date.now()+STEPS[Math.min(L.r,STEPS.length-1)]; L.r++; L.f=0; } setLock(L);
       b.disabled=false; b.textContent="Entrar"; e.textContent="Senha incorreta."; i.select();
     });
   }
