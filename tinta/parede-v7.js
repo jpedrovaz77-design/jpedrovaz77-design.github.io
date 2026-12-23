@@ -295,7 +295,7 @@
             var cone = Math.exp(-dx * dx / spread) * sstep(0.0, 0.1, v - Math.abs(dx) * 0.9) * Math.exp(-v * 2.1);
             cs += cone; cw += Math.exp(-dx * dx / 0.03) * Math.exp(-v * 0.8); rf += cone * Math.exp(-dx * dx / 0.0012) * Math.exp(-v * 3);
           }
-          iw = b0 + 1.35 * cs; inn = b0 + 0.22 * cw;
+          inn = b0 + 0.22 * cw; iw = inn * (1 + 0.3 * cs);
         } else {
           iw = inn = 1.02 - 0.08 * Math.pow(Math.abs(u - 0.5) * 2, 3);
           rf = Math.exp(-Math.pow(v - 0.03, 2) / 0.006) * 0.7;
@@ -432,6 +432,7 @@
   }
 
   /* render: parede pintada sobre a foto (primer = parede original da foto) */
+  var HK = 0.55, HR = 0.43; /* joelho dos realces e folga até o branco (assíntota 0,985 linear = 254) */
   function renderLook(look, F, luz, img, primer, i0, i1, P) {
     P = P || PHOTO; var lt = F, sf = F, d = img.data, N = i1 == null ? F.W * F.H : i1;
     var rgb = hexRgb(look.hex), cr = TOLIN[rgb[0]], cg = TOLIN[rgb[1]], cb = TOLIN[rgb[2]];
@@ -460,7 +461,13 @@
           }
           wr = cr * al * (1 + w) + sp; wg = cg * al + sp; wb = cb * al * (1 - w) + sp;
           /* grão do sensor, fixo por pixel, no mesmo nível do ruído da foto original */
-          if (GR) { var gn = 1 + GR * (((Math.imul(i, 2654435761) ^ Math.imul(i >>> 7, 40503)) >>> 16) / 65536 - 0.5); wr *= gn; wg *= gn; wb *= gn; }
+        }
+        if (!primer) {
+          /* realces: joelho suave (tipo filmic) acima de ~0,6 linear — branco nunca vira #FFF chapado e a textura continua */
+          var mx = Math.max(wr * tr, wg * tg, wb * tb);
+          if (mx > HK) { var ex = mx - HK, km = (HK + ex / (1 + ex / HR)) / mx; wr *= km; wg *= km; wb *= km; mx *= km; }
+          /* grão do sensor, fixo por pixel, depois do joelho (nos claros a foto real também tem ruído) */
+          if (GR) { var gn = 1 + GR * (1 + 1.6 * (mx > 0.5 ? Math.min(1, (mx - 0.5) / 0.4) : 0)) * (((Math.imul(i, 2654435761) ^ Math.imul(i >>> 7, 40503)) >>> 16) / 65536 - 0.5); wr *= gn; wg *= gn; wb *= gn; }
         }
         r += (wr - r) * a; g += (wg - g) * a; b += (wb - b) * a;
       }
@@ -583,7 +590,8 @@
     '.bt-pw-btn.l{background:none;color:var(--b);padding:.4rem;text-decoration:underline;text-underline-offset:3px}' +
     '.bt-pw-g>p.bt-pw-note{display:block;font-size:.7rem;letter-spacing:0;text-transform:none;font-weight:400;color:var(--mut);line-height:1.45;margin:.2rem 0 0}' +
     '@media(max-width:1023px){.bt-pw-panel{grid-template-columns:1fr 1fr}.bt-pw-g.w{grid-column:1/-1}}' +
-    '@media(max-width:640px){.bt-pw-hint{top:58%}.bt-pw-zoom{width:76px;right:.7rem;top:.7rem}.bt-pw-zoom canvas{width:76px;height:76px}.bt-pw-zoom span{font-size:.58rem}.bt-pw-panel{grid-template-columns:1fr;padding:1rem;border-radius:1.6rem}.bt-pw-stage{border-radius:1.5rem}.bt-pw-chip{font-size:.72rem}.bt-pw-tools button span{display:none}.bt-pw-tools button{padding:.6rem .75rem}}' +
+    '@media(max-width:640px){.bt-pw-hint{top:58%}.bt-pw-zoom{width:76px;right:.7rem;top:.7rem}.bt-pw-zoom canvas{width:76px;height:76px}.bt-pw-zoom span{font-size:.58rem}.bt-pw-panel{grid-template-columns:1fr;padding:1rem;border-radius:1.6rem}.bt-pw-stage{border-radius:1.5rem}.bt-pw-chip{font-size:.72rem}.bt-pw-tools button{flex-direction:column;gap:.15rem;padding:.4rem .5rem;font-size:.6rem;line-height:1}.bt-pw-tools{bottom:.5rem}}' +
+    '@media(max-width:1023px){.bt-pw-stickwrap{position:sticky;top:74px;z-index:4}}' +
     '@media(prefers-reduced-motion:reduce){.bt-pw *{transition:none!important;animation:none!important}}';
 
   var IC = {
@@ -624,11 +632,11 @@
       '<div class="bt-pw-lab a"></div><div class="bt-pw-lab b"></div>' +
       '<div class="bt-pw-busy">Aplicando…</div>' +
       '<div class="bt-pw-tools">' +
-      '<button type="button" data-tool="rolo" aria-pressed="true">' + IC.rolo + '<span>Rolo</span></button>' +
-      '<button type="button" data-tool="trincha" aria-pressed="false">' + IC.trincha + '<span>Trincha</span></button>' +
-      '<button type="button" data-act="tudo">' + IC.tudo + '<span>Pintar tudo</span></button>' +
-      '<button type="button" data-act="cmp" aria-pressed="false">' + IC.cmp + '<span>Comparar</span></button>' +
-      '<button type="button" data-act="limpar">' + IC.limpar + '<span>Limpar</span></button>' +
+      '<button type="button" data-tool="rolo" aria-pressed="true" aria-label="Rolo" title="Rolo">' + IC.rolo + '<span>Rolo</span></button>' +
+      '<button type="button" data-tool="trincha" aria-pressed="false" aria-label="Trincha" title="Trincha">' + IC.trincha + '<span>Trincha</span></button>' +
+      '<button type="button" data-act="tudo" aria-label="Pintar tudo" title="Pintar tudo">' + IC.tudo + '<span>Pintar tudo</span></button>' +
+      '<button type="button" data-act="cmp" aria-pressed="false" aria-label="Comparar" title="Comparar">' + IC.cmp + '<span>Comparar</span></button>' +
+      '<button type="button" data-act="limpar" aria-label="Limpar" title="Limpar">' + IC.limpar + '<span>Limpar</span></button>' +
       '</div></div></div>' +
       '<aside class="bt-pw-panel" aria-label="Opções do simulador">' +
       '<div class="bt-pw-g w"><p>Ambiente<span data-amb-n></span></p><div class="bt-pw-amb" data-g="amb"></div></div>' +
@@ -685,7 +693,7 @@
     function newCanvas() { var c = document.createElement('canvas'); c.width = W; c.height = H; return c; }
     /* devolve etapas curtas (faixas de linhas) que montam a tela */
     function renderSteps(lk, F, isPrimer, out, name) {
-      var c = newCanvas(), x = c.getContext('2d'), img = x.createImageData(W, H), N = W * H, parts = Math.max(3, Math.ceil(N / 90000)), st = [], luz = luzObj();
+      var c = newCanvas(), x = c.getContext('2d'), img = x.createImageData(W, H), N = W * H, parts = Math.max(3, Math.ceil(N / 60000)), st = [], luz = luzObj();
       var look = isPrimer ? { prod: 'tinta', hex: '#F3F1EC', acab: ACAB[0] } : lk;
       for (var k = 0; k < parts; k++) (function (k) {
         st.push(function () { renderLook(look, F, luz, img, isPrimer, Math.floor(N * k / parts), Math.floor(N * (k + 1) / parts)); if (k === parts - 1) { x.putImageData(img, 0, 0); out[name] = c; } });
@@ -842,7 +850,7 @@
     function queue(x, y) { pending.push([x, y]); if (!raf) raf = requestAnimationFrame(flush); }
     function flush() {
       raf = 0; if (!pending.length) return;
-      var d = { x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 }, step = state.tool === 'rolo' ? 7 * scale : 4 * scale;
+      var d = { x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 }, step = state.tool === 'rolo' ? 3 * scale : 2 * scale;
       for (var i = 0; i < pending.length; i++) {
         var p = pending[i];
         if (last) { var dx = p[0] - last[0], dy = p[1] - last[1], dist = Math.hypot(dx, dy), n = Math.max(1, Math.floor(dist / step)); for (var k = 1; k <= n; k++) stampAt(last[0] + dx * k / n, last[1] + dy * k / n, d); }
@@ -867,7 +875,7 @@
         cmpDrag = true; try { wall.setPointerCapture(e.pointerId); } catch (er) {} setSplitFromX(e.clientX); return;
       }
       last = null;
-      if (e.pointerType === 'touch') { touchStart = { x: e.clientX, y: e.clientY, p: toCanvas(e) }; return; }
+      if (e.pointerType === 'touch') { hideHint(); touchStart = { x: e.clientX, y: e.clientY, p: toCanvas(e) }; return; }
       drawing = true; hideHint();
       try { wall.setPointerCapture(e.pointerId); } catch (er) {}
       var p = toCanvas(e); queue(p[0], p[1]);
