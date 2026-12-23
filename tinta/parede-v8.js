@@ -288,14 +288,14 @@
           iw = base + 0.62 * wp; inn = base * 0.97;
           rf = 0.8 * wp + 0.3 * Math.exp(-Math.pow(u - 0.25, 2) / 0.02);
         } else if (luz.id === 'noite') {
-          var b0 = 0.36 + 0.06 * (1 - v), cs = 0, cw = 0; rf = 0;
+          var b0 = 0.34, cs = 0, cw = 0; rf = 0;
           for (var c = 0; c < 3; c++) {
             var cx = 0.2 + c * 0.3, dx = u - cx, spread = 0.0018 + 0.028 * Math.max(0, v - 0.0);
             /* facho de embutido (scallop): bico nítido no alto, abre e some até ~2/3 da parede */
             var cone = Math.exp(-dx * dx / spread) * sstep(0.0, 0.1, v - Math.abs(dx) * 0.9) * Math.exp(-v * 2.1);
             cs += cone; cw += Math.exp(-dx * dx / 0.03) * Math.exp(-v * 0.8); rf += cone * Math.exp(-dx * dx / 0.0012) * Math.exp(-v * 3);
           }
-          inn = b0 + 0.22 * cw; iw = inn * (1 + 0.3 * cs);
+          inn = b0 + 0.06 * cw; iw = inn * (1 + 0.08 * cs);
         } else {
           iw = inn = 1.02 - 0.08 * Math.pow(Math.abs(u - 0.5) * 2, 3);
           rf = Math.exp(-Math.pow(v - 0.03, 2) / 0.006) * 0.7;
@@ -693,11 +693,16 @@
     function newCanvas() { var c = document.createElement('canvas'); c.width = W; c.height = H; return c; }
     /* devolve etapas curtas (faixas de linhas) que montam a tela */
     function renderSteps(lk, F, isPrimer, out, name) {
-      var c = newCanvas(), x = c.getContext('2d'), img = x.createImageData(W, H), N = W * H, parts = Math.max(3, Math.ceil(N / 60000)), st = [], luz = luzObj();
+      var c = newCanvas(), x = c.getContext('2d'), img = x.createImageData(W, H), N = W * H, parts = Math.max(3, Math.ceil(N / 40000)), st = [], luz = luzObj();
       var look = isPrimer ? { prod: 'tinta', hex: '#F3F1EC', acab: ACAB[0] } : lk;
       for (var k = 0; k < parts; k++) (function (k) {
-        st.push(function () { renderLook(look, F, luz, img, isPrimer, Math.floor(N * k / parts), Math.floor(N * (k + 1) / parts)); if (k === parts - 1) { x.putImageData(img, 0, 0); out[name] = c; } });
+        st.push(function () { renderLook(look, F, luz, img, isPrimer, Math.floor(N * k / parts), Math.floor(N * (k + 1) / parts)); });
       })(k);
+      /* a cópia para o canvas em faixas próprias (não soma com o cálculo na mesma tarefa) */
+      var bands = Math.max(1, Math.ceil(N / 400000));
+      for (var bI = 0; bI < bands; bI++) (function (bI) {
+        st.push(function () { var y0 = Math.floor(H * bI / bands), y1 = Math.floor(H * (bI + 1) / bands); x.putImageData(img, 0, 0, 0, y0, W, y1 - y0); if (bI === bands - 1) out[name] = c; });
+      })(bI);
       return st;
     }
     function primerKind() { return state.prod === 'tinta' ? state.tex : 'lisa'; }
@@ -722,7 +727,8 @@
           paint = out.paint; if (out.paintA) paintA = out.paintA;
           var cb = pendingAfter || onDone; pendingAfter = null;
           if (cb) cb(); else compositeAll();
-          clearTimeout(busyT); setBusy(false); syncUI(); updateZoom();
+          clearTimeout(busyT); setBusy(false);
+          setTimeout(function () { syncUI(); if (my === job) updateZoom(); }, 0);
         })(0);
       });
     }
@@ -914,16 +920,16 @@
       var t0 = performance.now(), dur = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 1100;
       var cols = Math.ceil(W / (100 * scale)), colW = W / cols, lim = maxPaintY(), prev = 0;
       function frame(now) {
-        var t = Math.min(1, (now - t0) / dur), total = cols * lim, upto = t * total;
+        /* no máximo ~meia coluna por quadro: em aparelho lento a animação alonga, mas nenhum quadro trava */
+        var total = cols * lim, upto = Math.min(Math.min(1, (now - t0) / dur) * total, prev + lim * 0.45), t = upto / total;
         var d = { x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 }, saved = state.tool; state.tool = 'rolo';
         for (var q = prev; q < upto; q += 9 * scale) {
           var col = Math.floor(q / lim), yy = q - col * lim; if (col % 2) yy = lim - yy;
           stampAt(col * colW + colW / 2, yy, d); stampAt(col * colW + colW / 2, yy, d);
         }
         state.tool = saved; prev = upto;
-        if (d.x1 > d.x0) compositeRect(d.x0 - 2, d.y0 - 2, d.x1 - d.x0 + 4, d.y1 - d.y0 + 4);
-        if (t < 1) requestAnimationFrame(frame);
-        else { var m = mask.getContext('2d'); m.fillStyle = '#fff'; m.fillRect(0, 0, W, lim); compositeAll(); if (done) done(); }
+        if (t < 1) { if (d.x1 > d.x0) compositeRect(d.x0 - 2, d.y0 - 2, d.x1 - d.x0 + 4, d.y1 - d.y0 + 4); requestAnimationFrame(frame); }
+        else { var m = mask.getContext('2d'); m.fillStyle = '#fff'; m.fillRect(0, 0, W, lim); requestAnimationFrame(function () { compositeAll(); if (done) done(); }); }
       }
       requestAnimationFrame(frame);
     }
@@ -953,7 +959,7 @@
     /* comparação */
     function setCompare(on) {
       state.cmp = on; stage.classList.toggle('bt-pw-cmp', on);
-      if (on) { state.A = lookNow(); paintA = newCanvas(); paintA.getContext('2d').drawImage(paint, 0, 0); hideHint(); toast('Lado A guardado. Escolha outra cor ou textura para o lado B e arraste a imagem para comparar.'); }
+      if (on) { state.A = lookNow(); paintA = paint; hideHint(); toast('Lado A guardado. Escolha outra cor ou textura para o lado B e arraste a imagem para comparar.'); }
       split.style.left = (state.split * 100) + '%';
       crossfade(); compositeAll(); syncUI();
     }
