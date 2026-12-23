@@ -141,7 +141,7 @@
     }
     el.innerHTML = '<div class="bt-enc"><div class="w">' +
       '<section class="bt-enc-hero"><div style="position:relative">' +
-      '<div class="bt-enc-selo"><img src="' + REL() + 'images/encomenda/selo-stone-hammer.png" alt="Selo Stone Hammer" width="104" height="104"><span><b>Revenda parceira</b>Máquinas Stone Hammer<br>com garantia de fábrica</span></div>' +
+      '<div class="bt-enc-selo"><img src="' + REL() + 'images/encomenda/selo-stone-hammer.webp" alt="Selo Stone Hammer" width="104" height="104"><span><b>Revenda parceira</b>Máquinas Stone Hammer<br>com garantia de fábrica</span></div>' +
       '<div class="bt-enc-k">Compre por encomenda · <b>Parceria Stone Hammer</b></div>' +
       '<h1>Máquinas para quem quer pintar como <em>profissional</em>.</h1>' +
       '<p class="bt-enc-sub">Airless, pistolas, lixadeiras, misturadores e máquinas de textura Stone Hammer. A Barrado Treze encomenda direto com a fábrica e avisa quando a máquina chegar, para você retirar na loja ou receber em Ribeirão Preto.</p>' +

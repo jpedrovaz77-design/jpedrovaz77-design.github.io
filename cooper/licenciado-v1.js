@@ -31,7 +31,7 @@
     if (!el || el.__bl) return; el.__bl = 1;
     if (!document.getElementById("bl-css")) { var s = document.createElement("style"); s.id = "bl-css"; s.textContent = CSS; document.head.appendChild(s); }
     el.innerHTML = '<div class="bl">' +
-      '<a class="bl-logo" href="https://www.coopertintas.com.br/" target="_blank" rel="noreferrer" aria-label="Site do Grupo Coopertintas (abre em nova aba)"><span class="bl-ring" aria-hidden="true"></span><span class="bl-ring2" aria-hidden="true"></span><img src="' + REL + 'images/cooper-tintas.png" alt="Cooper Tintas" width="112" height="112"></a>' +
+      '<a class="bl-logo" href="https://www.coopertintas.com.br/" target="_blank" rel="noreferrer" aria-label="Site do Grupo Coopertintas (abre em nova aba)"><span class="bl-ring" aria-hidden="true"></span><span class="bl-ring2" aria-hidden="true"></span><img src="' + REL + 'images/cooper-tintas.webp" alt="Cooper Tintas" width="112" height="112"></a>' +
       '<div><p class="bl-eye">Grupo Coopertintas</p><h3 class="bl-tit font-display">Seja <em>licenciado</em> você também</h3>' +
       '<p class="bl-tx">A Barrado Treze faz parte do Grupo Coopertintas. Quer ter a sua loja de tintas com a força de uma rede? Conheça o programa de licenciamento.</p></div>' +
       '<div class="bl-act"><a class="bl-cta" href="' + URL_LIC + '" target="_blank" rel="noreferrer">Quero ser licenciado <span aria-hidden="true">↗</span></a><p class="bl-note">Abre o site da Coopertintas em nova aba.</p></div>' +
