@@ -961,7 +961,7 @@
       state.cmp = on; stage.classList.toggle('bt-pw-cmp', on);
       if (on) { state.A = lookNow(); paintA = paint; hideHint(); toast('Lado A guardado. Escolha outra cor ou textura para o lado B e arraste a imagem para comparar.'); }
       split.style.left = (state.split * 100) + '%';
-      crossfade(); compositeAll(); syncUI();
+      crossfade(); syncUI(); requestAnimationFrame(compositeAll); /* desenho completo no quadro seguinte: não soma com o crossfade */
     }
     var dragS = false;
     split.addEventListener('pointerdown', function (e) { dragS = true; split.setPointerCapture(e.pointerId); e.preventDefault(); });
