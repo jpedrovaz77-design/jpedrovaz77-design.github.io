@@ -345,6 +345,17 @@ setTimeout(()=>{if(navigator.onLine)atualizaExternas();else semRede()},1500);
 
 /* ---------- conta na nuvem (Supabase) ---------- */
 const NUV='curral-nuvem-v1', SES='curral-sessao-v1', MARCO='curral-marco-v1';
+window.LIGAR_COM=function(texto){
+  const m=String(texto||'').match(/ligar=([A-Za-z0-9+/=_-]+)/)||String(texto||'').trim().match(/^([A-Za-z0-9+/=_-]{24,})$/);
+  if(!m)return 'Esse texto não é um link de ligação. Copie o link inteiro.';
+  try{
+    const j=JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g,'+').replace(/_/g,'/')))));
+    if(!j||!j.u||!j.k)return 'O link veio incompleto. Gere outro.';
+    localStorage.setItem(NUV,JSON.stringify({url:String(j.u).replace(/\/+$/,''),chave:String(j.k)}));
+    localStorage.removeItem('curral-so-aqui');
+    return null;
+  }catch(e){return 'Não consegui ler esse link. Copie de novo, inteiro.'}
+};
 function leLigar(){               /* link "ligar outro celular": #ligar=... */
   try{
     const h=location.hash||'';
@@ -642,8 +653,24 @@ window.TELA_CONTA=function(v){
       c.append(el('p','hint','Mesmo sem entrar o app funciona inteiro neste aparelho. Entrando, os lançamentos passam a '+
         'abrir também em qualquer outro celular com este e-mail e senha.'));
     }else{
-      c.append(el('p','hint','A conta ainda não foi ligada neste app. Abra o bloco abaixo e cole os dois dados do seu '+
-        'projeto Supabase uma única vez; depois disso, qualquer celular entra só com e-mail e senha.'));
+      c.append(el('p','hint','Este aparelho ainda não está ligado à sua conta. No iPhone, o app instalado tem memória '+
+        'separada do navegador: se você já entrou pelo Safari, abra o app lá, vá em Conta, toque em Gerar link, '+
+        'copie e cole aqui embaixo.'));
+      const f3=el('div','fields');
+      const w3=el('label');w3.append(el('span',null,'Cole aqui o link de ligação'));
+      const i3=el('input');i3.id='kLink';i3.placeholder='https://...#ligar=...';i3.autocapitalize='off';
+      i3.spellcheck=false;w3.append(i3);f3.append(w3);c.append(f3);
+      const av3=el('p','hint');av3.style.minHeight='18px';
+      const t5=el('div','tools');
+      t5.append(btn('Ligar este aparelho',()=>{
+        const erro=window.LIGAR_COM(i3.value);
+        if(erro){av3.style.color='var(--crit)';av3.textContent=erro;return}
+        toast('Aparelho ligado. Agora é só entrar.');render();
+      },'primary','nuvem'));
+      t5.append(btn('Colar',async()=>{
+        try{i3.value=await navigator.clipboard.readText()}catch(e){av3.textContent='Toque no campo e use Colar do teclado.'}
+      },''));
+      c.append(t5);c.append(av3);
     }
     g.append(c);
   }
