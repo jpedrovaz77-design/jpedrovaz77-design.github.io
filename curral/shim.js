@@ -838,6 +838,26 @@ else setTimeout(partidaNuvem,300);
 
 /* ---------- bloco extra dos Ajustes (só no app instalado) ---------- */
 window.extraAjustes=function(g){
+  const z=caixa('Começar do zero','apaga os lançamentos deste app');
+  z.append(el('p','hint','Limpa rebanho, animais, pesagens, nutrição, sanidade, reprodução, custos, cotações lançadas '+
+    'à mão e leilões, e apaga o nome da fazenda. A sua conta continua, e a cotação da arroba volta sozinha pelo CEPEA. '+
+    'Se estiver entrado, o vazio também vai para a conta — ou seja, zera em todos os seus celulares.'));
+  const tz=el('div','tools');
+  tz.append(btn('Zerar o app agora',()=>{
+    if(!confirm('Apagar todos os lançamentos e começar do zero?\n\nIsto não dá para desfazer.'))return;
+    if(!confirm('Tem certeza mesmo? Toque em OK para apagar tudo.'))return;
+    COLS.forEach(k=>{if(Array.isArray(S[k]))S[k]=[]});
+    S.config={fazenda:'',rendimento:52,metaPeso:540,precoDesejado:0};
+    demo=false;
+    try{salvaUi&&salvaUi()}catch(e){}
+    saveLocal();
+    if(window.ATUALIZA_EXTERNAS)window.ATUALIZA_EXTERNAS(true);
+    render();
+    toast('Zerado. Pode lançar o rebanho de verdade.');
+  },'quiet','apagar'));
+  z.append(tz);
+  g.append(z);
+
   const c=caixa('Este app no seu celular','memória no aparelho, funciona sem sinal');
   const linha=el('div','tools');
   if(window.podeInstalar&&window.podeInstalar()){
