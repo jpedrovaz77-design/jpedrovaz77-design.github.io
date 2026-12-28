@@ -1,0 +1,31 @@
+# Atualiza sozinho a cotacao da arroba usada pelo app Meu Gado (pasta curral/).
+# Nao toca em nenhum outro arquivo do repositorio.
+name: Cotacao da arroba
+
+on:
+  schedule:
+    - cron: '45 21 * * 1-5'   # 18:45 em Brasilia, dias uteis, depois do CEPEA publicar
+    - cron: '15 12 * * 1-5'   # 09:15 em Brasilia, para quem abre o app de manha
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  atualizar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ler o indicador do CEPEA
+        run: python3 curral/cotacao.py
+      - name: Publicar se mudou
+        run: |
+          if [ -n "$(git status --porcelain curral/cotacao.json)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add curral/cotacao.json
+            git commit -m "cotacao: atualizacao automatica do indicador"
+            git push
+          else
+            echo "sem novidade"
+          fi
