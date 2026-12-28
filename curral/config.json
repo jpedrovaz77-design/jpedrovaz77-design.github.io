@@ -1,5 +1,5 @@
 {
-  "_leia": "Dados publicos do projeto Supabase do app. A chave anon e publica por desenho; quem protege os lancamentos e a regra por conta (RLS) do banco.",
-  "supabaseUrl": "",
-  "supabaseAnon": ""
+  "_leia": "Dados publicos do projeto Supabase do app. A chave publishable e publica por desenho; quem protege os lancamentos e a regra por conta (RLS) do banco.",
+  "supabaseUrl": "https://snfnorpsungmoxjydsoe.supabase.co",
+  "supabaseAnon": "sb_publishable_TQUlNlFC6NaSkDV97AfvDQ_c0Ix8iPk"
 }

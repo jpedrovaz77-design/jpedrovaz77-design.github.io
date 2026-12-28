@@ -1,5 +1,5 @@
 /* Curral digital — service worker: o app abre sem internet. */
-const VERSAO="meugado-v12";
+const VERSAO="meugado-v13";
 const ARQUIVOS=['./','./index.html','./shim.js','./echarts.min.js','./manifest.webmanifest',
   './icone-192.png','./icone-512.png','./icone-maskable.png','./nuvem.sql','./archivo.woff2','./cotacao.json','./config.json'];
 self.addEventListener('install',e=>{

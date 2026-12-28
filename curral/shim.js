@@ -448,7 +448,8 @@ async function rest(caminho,opc){
   const r=await fetch(c.url+'/rest/v1/'+caminho,{...opc,
     headers:{'content-type':'application/json',apikey:c.chave,Authorization:'Bearer '+t,...(opc&&opc.headers||{})}});
   if(!r.ok){let j=null;try{j=await r.json()}catch(e){}
-    throw new Error((j&&(j.message||j.hint))||('a nuvem respondeu '+r.status));}
+    const e=new Error((j&&(j.message||j.hint))||('a nuvem respondeu '+r.status));
+    e.status=r.status;e.codigo=j&&j.code;throw e;}
   return r.status===204?null:r.json();
 }
 
@@ -471,6 +472,16 @@ async function empurra(){
     porMarco({sync:new Date().toISOString(),local:null});
     marcaEstado('ok','salvo na conta · '+hora());
   }catch(e){
+    if(e&&e.status&&e.status!==408&&e.status<500){     /* o banco respondeu e recusou: nao adianta repetir */
+      marcaEstado('crit','a conta recusou gravar');
+      const dica=(e.codigo==='42P01')
+        ?'O banco não tem a tabela do app. Rode o nuvem.sql no SQL Editor do Supabase.'
+        :(e.status===401||e.status===403)
+          ?'Entre de novo na aba Conta. Se continuar, rode o nuvem.sql no SQL Editor do Supabase.'
+          :(e.message||'erro '+e.status);
+      try{toast('Não consegui guardar na conta: '+dica)}catch(x){}
+      enviando=false;return;
+    }
     marcaEstado('warn','sem sinal · envio pendente');
     clearTimeout(retentar);retentar=setTimeout(()=>{enviando=false;empurra()},15000);
     enviando=false;return;
@@ -536,19 +547,22 @@ window.NUVEM_TESTE=async function(url,chave){
     return passos;
   }
   diz(true,'Endereço do projeto');
-  if(chave.length<30){diz(false,'Chave pública','Copie a chave anon public, a longa, em Settings → API.');return passos}
-  let r;
-  try{r=await fetch(url+'/rest/v1/?apikey='+encodeURIComponent(chave),{headers:{apikey:chave}})}
-  catch(e){diz(false,'Alcançar o projeto','Sem internet, ou o endereço está errado.');return passos}
-  if(r.status===401){diz(false,'Chave pública','A chave não foi aceita. Pegue a anon public de novo.');return passos}
-  diz(true,'Projeto responde');
+  if(chave.length<30){diz(false,'Chave pública','Copie a chave publishable (ou anon public) em Settings → API.');return passos}
   let t;
   try{t=await fetch(url+'/rest/v1/curral?select=user_id&limit=1',{headers:{apikey:chave}})}
-  catch(e){diz(false,'Tabela curral','Não consegui perguntar pela tabela.');return passos}
-  if(t.status===404){
+  catch(e){diz(false,'Alcançar o projeto','Sem internet, ou o endereço está errado.');return passos}
+  let j=null;try{j=await t.clone().json()}catch(e){}
+  const cod=j&&j.code;
+  if(t.status===404||cod==='42P01'){
+    diz(true,'Projeto responde');
     diz(false,'Tabela curral','Falta rodar o nuvem.sql: abra SQL Editor → New query, cole o arquivo e clique em Run.');
     return passos;
   }
+  if(t.status===401&&!cod){
+    diz(false,'Chave pública','A chave não foi aceita. Pegue a publishable (ou anon public) de novo.');
+    return passos;
+  }
+  diz(true,'Projeto responde');
   diz(true,'Tabela curral existe');
   const txt=await t.text().catch(()=>'');
   if(t.status===200&&txt.trim()!=='[]'){
@@ -557,10 +571,9 @@ window.NUVEM_TESTE=async function(url,chave){
     return passos;
   }
   diz(true,'Protegida: sem login, ninguém lê');
-  diz(true,'Tudo pronto. Agora é criar a sua conta aqui no app.');
+  diz(true,'Tudo pronto. Agora é só entrar com e-mail e senha.');
   return passos;
 };
-
 
 /* ===================== aba Conta ===================== */
 /* atalho sempre visivel no topo */
