@@ -658,7 +658,7 @@ function filtra(arr,campos){
 
 /* ===================== persistência ===================== */
 const LS='curral-digital-v1';
-const saveLocal=()=>{try{if(window.COFRE_ATIVO&&window.COFRE_ATIVO()){window.COFRE_GRAVA(JSON.stringify(S));return}localStorage.setItem(LS,JSON.stringify(S))}catch(e){}};
+const saveLocal=()=>{try{if(window.COFRE_ATIVO&&window.COFRE_ATIVO()){window.COFRE_GRAVA(JSON.stringify(S));return}localStorage.setItem(LS,JSON.stringify(S))}catch(e){}if(window.NUVEM_SALVOU)window.NUVEM_SALVOU()};
 function loadLocal(){
   try{const r=localStorage.getItem(LS);if(!r)return false;const o=JSON.parse(r);
     COLS.forEach(c=>{if(Array.isArray(o[c]))S[c]=o[c]});if(o.config)S.config={...S.config,...o.config};return true}

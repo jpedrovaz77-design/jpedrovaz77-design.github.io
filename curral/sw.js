@@ -1,7 +1,7 @@
 /* Curral digital — service worker: o app abre sem internet. */
-const VERSAO="curral-v3";
+const VERSAO="curral-v4";
 const ARQUIVOS=['./','./index.html','./shim.js','./echarts.min.js','./manifest.webmanifest',
-  './icone-192.png','./icone-512.png','./icone-maskable.png'];
+  './icone-192.png','./icone-512.png','./icone-maskable.png','./nuvem.sql'];
 self.addEventListener('install',e=>{
   e.waitUntil(caches.open(VERSAO).then(c=>c.addAll(ARQUIVOS)).then(()=>self.skipWaiting()));
 });
