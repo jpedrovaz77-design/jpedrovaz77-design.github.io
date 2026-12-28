@@ -1,7 +1,7 @@
 /* Curral digital — service worker: o app abre sem internet. */
-const VERSAO="meugado-v7";
+const VERSAO="meugado-v8";
 const ARQUIVOS=['./','./index.html','./shim.js','./echarts.min.js','./manifest.webmanifest',
-  './icone-192.png','./icone-512.png','./icone-maskable.png','./nuvem.sql','./archivo.woff2','./cotacao.json'];
+  './icone-192.png','./icone-512.png','./icone-maskable.png','./nuvem.sql','./archivo.woff2','./cotacao.json','./config.json'];
 self.addEventListener('install',e=>{
   e.waitUntil(caches.open(VERSAO).then(c=>c.addAll(ARQUIVOS)).then(()=>self.skipWaiting()));
 });
@@ -12,11 +12,11 @@ self.addEventListener('activate',e=>{
 self.addEventListener('fetch',e=>{
   const u=new URL(e.request.url);
   if(e.request.method!=='GET'||u.origin!==location.origin)return;
-  if(u.pathname.endsWith('/cotacao.json')){            /* preco: rede primeiro, cache so se faltar sinal */
+  if(u.pathname.endsWith('/cotacao.json')||u.pathname.endsWith('/config.json')){            /* preco: rede primeiro, cache so se faltar sinal */
     e.respondWith(fetch(e.request).then(r=>{
-      if(r&&r.ok)caches.open(VERSAO).then(c=>c.put('./cotacao.json',r.clone()));
+      if(r&&r.ok)caches.open(VERSAO).then(c=>c.put(e.request,r.clone()));
       return r;
-    }).catch(()=>caches.match('./cotacao.json')));
+    }).catch(()=>caches.match(e.request,{ignoreSearch:true})));
     return;
   }
   e.respondWith(

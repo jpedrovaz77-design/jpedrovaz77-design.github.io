@@ -457,7 +457,7 @@ const dias=(a,b)=>Math.round((new Date(b)-new Date(a))/86400000);
 const maisDias=(d,n)=>new Date(new Date(d).getTime()+n*86400000).toISOString().slice(0,10);
 const ARROBA_KG=15, GESTACAO=285;
 
-const I={
+const I={conta:'M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10Zm0 2c-4.4 0-8 2.5-8 5.5V21h16v-1.5c0-3-3.6-5.5-8-5.5Z',
   painel:'M4 4h6.5v6.5H4zM13.5 4H20v4.2h-6.5zM13.5 11.7H20V20h-6.5zM4 13.8h6.5V20H4z',
   rebanho:'M3 10h18M3 15h18M7 5.5v13M12 5.5v13M17 5.5v13',
   animais:'M20 4.5h-5.3L4.8 14.4a1.6 1.6 0 0 0 0 2.3l2.5 2.5a1.6 1.6 0 0 0 2.3 0L19.5 9.3zM16.8 7.7h.01',
@@ -1603,6 +1603,7 @@ const TELAS=[
   ['custos','Custos',()=>null],
   ['mercado','Mercado',()=>null],
   ['leiloes','Leilões',()=>proximosLeiloes().length||null],
+  ['conta','Conta',()=>null],
   ['ajustes','Ajustes',()=>null]
 ];
 function navegacao(){
@@ -2252,7 +2253,7 @@ function restaurar(){
 
 /* ===================== render ===================== */
 const TELAFN={painel:telaPainel,consultor:telaConsultor,rebanho:telaRebanho,animais:telaAnimais,pesagens:telaPesagens,nutricao:telaNutricao,
-  sanidade:telaSanidade,reproducao:telaReproducao,custos:telaCustos,mercado:telaMercado,leiloes:telaLeiloes,ajustes:telaAjustes};
+  sanidade:telaSanidade,reproducao:telaReproducao,custos:telaCustos,mercado:telaMercado,leiloes:telaLeiloes,ajustes:telaAjustes,conta:v=>window.TELA_CONTA(v)};
 const TOPO={
   painel:()=>['Painel da fazenda','O rebanho, o dinheiro e o que vence primeiro.',
     {acoes:[btn('Pesagem',()=>abrir('pesagens'),'','pesagens'),btn('Cotação',()=>abrir('cotacoes'),'','mercado'),
@@ -2285,6 +2286,7 @@ const TOPO={
     {busca:'Buscar leilão ou cidade',acoes:[btn('Planilha',exportarTela,'','baixar'),btn('Novo leilão',()=>abrir('leiloes'),'primary','mais')]}],
   consultor:()=>['Consultor da fazenda','Pergunte sobre venda, custo e manejo: ele lê os seus números antes de responder.',
     {acoes:[conversa.length?btn('Limpar conversa',()=>{conversa=[];render()},'quiet'):null].filter(Boolean)}],
+  conta:()=>window.TOPO_CONTA(),
   ajustes:()=>['Ajustes','Parâmetros, backup e as fórmulas de cada conta.',{}]
 };
 function render(){
@@ -2315,6 +2317,7 @@ function render(){
     n.append(a);v.append(n);
   }
   (TELAFN[rota]||telaPainel)(v);
+  if(window.BOTAO_CONTA)window.BOTAO_CONTA();
   if(flashId)setTimeout(()=>{flashId=null},1300);
 }
 function temaAtual(){const c=document.documentElement.getAttribute('data-theme');
@@ -2344,7 +2347,7 @@ function carregaUi(){try{const o=JSON.parse(localStorage.getItem('curral-ui')||'
   const h=location.hash.replace('#','');if(TELAFN[h])rota=h;
   const d=window.claude?.hot?.data;
   if(d&&TELAFN[d.rota]){rota=d.rota;if(d.periodo)ui.periodo=d.periodo}
-  if(!loadLocal()){Object.assign(S,dadosDemo());demo=true}
+  if(!loadLocal()){demo=false;S.config.fazenda=S.config.fazenda||''}
   render();
   conectar();
   capacidades();

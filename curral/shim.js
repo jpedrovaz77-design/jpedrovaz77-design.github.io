@@ -345,8 +345,20 @@ setTimeout(()=>{if(navigator.onLine)atualizaExternas();else semRede()},1500);
 
 /* ---------- conta na nuvem (Supabase) ---------- */
 const NUV='curral-nuvem-v1', SES='curral-sessao-v1', MARCO='curral-marco-v1';
+let CFG_APP=null;          /* config.json publicado junto do app: nenhum celular precisa configurar nada */
+(async()=>{try{const r=await fetch('config.json?t='+Date.now(),{cache:'no-store'});
+  if(!r.ok)return;const c=await r.json();
+  if(c&&c.supabaseUrl&&c.supabaseAnon){
+    CFG_APP={url:String(c.supabaseUrl).replace(/\/+$/,''),chave:String(c.supabaseAnon)};
+    if(typeof partidaNuvem==='function')partidaNuvem();
+    if(typeof render==='function'&&typeof rota!=='undefined'&&rota==='conta')render();
+  }
+}catch(e){}})();
 let fila=null, enviando=false;
-const cfgNuvem=()=>{try{return JSON.parse(localStorage.getItem(NUV)||'null')}catch(e){return null}};
+const cfgNuvem=()=>{try{const m=JSON.parse(localStorage.getItem(NUV)||'null');
+  if(m&&m.url&&m.chave)return m}catch(e){}
+  return CFG_APP;};
+window.NUVEM_PARTIDA=()=>{try{partidaNuvem()}catch(e){}};
 const marco=()=>{try{return JSON.parse(localStorage.getItem(MARCO)||'{}')}catch(e){return {}}};
 const porMarco=o=>{try{localStorage.setItem(MARCO,JSON.stringify({...marco(),...o}))}catch(e){}};
 const sessao=()=>{try{return JSON.parse(localStorage.getItem(SES)||'null')}catch(e){return null}};
@@ -515,6 +527,149 @@ window.NUVEM_TESTE=async function(url,chave){
   return passos;
 };
 
+
+/* ===================== aba Conta ===================== */
+/* atalho sempre visivel no topo */
+function botaoConta(){
+  let b=document.getElementById('btConta');
+  const tema=document.getElementById('btnTema');
+  if(!tema||!tema.parentElement)return;
+  if(!b){
+    b=document.createElement('button');b.id='btConta';b.type='button';b.className='ghostlink';
+    b.style.cssText='display:inline-flex;align-items:center;gap:6px';
+    b.onclick=()=>{if(typeof irPara==='function')irPara('conta')};
+    tema.parentElement.insertBefore(b,tema);
+  }
+  const q=window.NUVEM_LOGADO&&window.NUVEM_LOGADO();
+  b.textContent='';
+  if(q){
+    const bo=document.createElement('span');
+    bo.style.cssText='width:22px;height:22px;border-radius:50%;background:var(--acc);color:#161a13;'+
+      'display:grid;place-items:center;font-weight:800;font-size:12px';
+    bo.textContent=(q[0]||'?').toUpperCase();
+    b.append(bo);b.title='Minha conta · '+q;b.setAttribute('aria-label','Minha conta de '+q);
+  }else{
+    b.append(document.createTextNode('entrar'));b.title='Entrar na minha conta';b.setAttribute('aria-label','Entrar na minha conta');
+  }
+}
+window.BOTAO_CONTA=botaoConta;
+
+window.TOPO_CONTA=()=>{
+  const q=window.NUVEM_LOGADO();
+  return ['Minha conta',
+    q?'Entrou como '+q+'. Os seus lançamentos vão para a conta e voltam em qualquer celular.'
+     :'Entre com e-mail e senha para usar os seus lançamentos em qualquer celular.',
+    {acoes:q?[btn('Sincronizar agora',async()=>{toast('Sincronizando…');await window.NUVEM_SINCRONIZAR();render()},'primary','nuvem')]:[]}];
+};
+
+window.TELA_CONTA=function(v){
+  const g=el('div','cols');
+  const logado=window.NUVEM_LOGADO();
+  const pronto=window.NUVEM_LIGADA();
+
+  if(logado){
+    const c=caixa('Você está na sua conta', document.getElementById('syncTxt')?document.getElementById('syncTxt').textContent:'');
+    const l=el('div');l.style.cssText='display:flex;align-items:center;gap:12px;margin:4px 0 10px';
+    const bola=el('div');bola.style.cssText='width:44px;height:44px;border-radius:50%;background:var(--acc);color:#161a13;'+
+      'display:grid;place-items:center;font-weight:800;font-size:18px';
+    bola.textContent=(logado[0]||'?').toUpperCase();
+    l.append(bola,el('div',null,logado));
+    c.append(l);
+    const m=marcoConta();
+    c.append(el('p','hint','Tudo o que você lança entra primeiro no aparelho e sobe para a conta assim que há sinal'+
+      (m?(' — último envio '+m):'')+'. Em outro celular, instale o app e entre com este mesmo e-mail e senha.'));
+    const t=el('div','tools');
+    t.append(btn('Sincronizar agora',async()=>{toast('Sincronizando…');await window.NUVEM_SINCRONIZAR();render()},'primary','nuvem'));
+    t.append(btn('Sair da conta',()=>{
+      if(!confirm('Sair da conta neste aparelho? Os lançamentos continuam salvos na conta.'))return;
+      window.NUVEM_SAIR();location.reload();
+    },'','sair'));
+    c.append(t);
+    g.append(c);
+  }else{
+    const c=caixa('Entrar', pronto?'é só e-mail e senha':'falta ligar a conta uma vez');
+    if(pronto){
+      const f=el('div','fields');
+      const mk=(id,lab,tipo,ac)=>{const w=el('label');w.append(el('span',null,lab));
+        const i=el('input');i.id=id;i.type=tipo;i.autocomplete=ac;w.append(i);f.append(w);return i};
+      const em=mk('kEmail','Seu e-mail','email','username');
+      const se=mk('kSenha','Sua senha','password','current-password');
+      c.append(f);
+      const aviso=el('p','hint');aviso.style.minHeight='18px';
+      const roda=async(fn,txt)=>{
+        aviso.style.color='';aviso.textContent=txt;
+        try{
+          const r=await fn();
+          if(r==='confirme'){aviso.textContent='Conta criada. Abra o e-mail da Supabase, toque no link de confirmação '+
+            'e volte aqui para entrar. Não importa qual página o link abrir.';return}
+          localStorage.removeItem('curral-so-aqui');
+          await window.NUVEM_SINCRONIZAR();toast('Pronto, você está na sua conta.');render();
+        }catch(e){aviso.style.color='var(--crit)';aviso.textContent=e.message||'Não consegui agora.'}
+      };
+      const t=el('div','tools');
+      t.append(btn('Entrar',()=>{
+        if(!em.value.trim()||!se.value){aviso.textContent='Ponha o e-mail e a senha.';return}
+        roda(()=>window.NUVEM_ENTRAR(em.value.trim(),se.value),'Entrando…');
+      },'primary','nuvem'));
+      t.append(btn('Criar a minha conta',()=>{
+        if(!em.value.trim()||se.value.length<6){aviso.textContent='Ponha o e-mail e uma senha de 6 ou mais letras.';return}
+        roda(()=>window.NUVEM_CRIAR(em.value.trim(),se.value),'Criando…');
+      },'','mais'));
+      c.append(t);c.append(aviso);
+      c.append(el('p','hint','Mesmo sem entrar o app funciona inteiro neste aparelho. Entrando, os lançamentos passam a '+
+        'abrir também em qualquer outro celular com este e-mail e senha.'));
+    }else{
+      c.append(el('p','hint','A conta ainda não foi ligada neste app. Abra o bloco abaixo e cole os dois dados do seu '+
+        'projeto Supabase uma única vez; depois disso, qualquer celular entra só com e-mail e senha.'));
+    }
+    g.append(c);
+  }
+
+  /* bloco técnico, fechado, para ligar ou trocar o projeto */
+  const av=el('details');
+  av.style.cssText='margin-top:4px';
+  const sm=el('summary','hint');sm.textContent='Ajuste técnico da conta (só uma vez)';
+  sm.style.cssText='cursor:pointer;padding:8px 0';
+  av.append(sm);
+  const cx=caixa('Projeto na nuvem', pronto?'ligado':'não ligado');
+  const f2=el('div','fields');
+  const c0=cfgManual()||{};
+  const campo=(id,lab,val,ph)=>{const w=el('label');w.append(el('span',null,lab));
+    const i=el('input');i.id=id;i.value=val||'';i.placeholder=ph||'';w.append(i);f2.append(w);return i};
+  const iu=campo('nvurl','Endereço do projeto (Project URL)',c0.url,'https://xxxx.supabase.co');
+  const ik=campo('nvkey','Chave pública (anon public)',c0.chave,'eyJhbGci...');
+  cx.append(f2);
+  const saida=el('div');saida.style.cssText='margin-top:10px;display:flex;flex-direction:column;gap:5px';
+  const t2=el('div','tools');
+  t2.append(btn('Testar a ligação',async()=>{
+    saida.textContent='';saida.append(el('p','hint','Conferindo…'));
+    const passos=await window.NUVEM_TESTE(iu.value,ik.value);
+    saida.textContent='';
+    passos.forEach(x=>{
+      const l=el('div');l.style.cssText='display:flex;gap:8px;align-items:flex-start;font-size:13.5px';
+      const m=el('span',null,x.ok?'✓':'✕');m.style.cssText='font-weight:700;color:'+(x.ok?'var(--ok)':'var(--crit)');
+      const cc=el('span');cc.append(document.createTextNode(x.txt));
+      if(x.dica){const d=el('div','hint');d.textContent=x.dica;d.style.marginTop='2px';cc.append(d)}
+      l.append(m,cc);saida.append(l);
+    });
+  },''));
+  t2.append(btn('Guardar',()=>{
+    const u=(iu.value||'').trim().replace(/\/+$/,''), k=(ik.value||'').trim();
+    if(!u||!k){toast('Faltou o endereço ou a chave.');return}
+    localStorage.setItem('curral-nuvem-v1',JSON.stringify({url:u,chave:k}));
+    toast('Guardado. Agora é só entrar.');render();
+  },'primary'));
+  if(cfgManual())t2.append(btn('Esquecer',()=>{localStorage.removeItem('curral-nuvem-v1');toast('Esquecido.');render()},'quiet'));
+  cx.append(t2);cx.append(saida);
+  cx.append(el('p','hint','A chave anon é pública de propósito: quem protege os seus lançamentos é a regra por conta do '+
+    'banco, que só deixa cada e-mail ver o que é dele.'));
+  av.append(cx);g.append(av);
+  if(v&&v.append)v.append(g);
+  return g;
+};
+const cfgManual=()=>{try{const m=JSON.parse(localStorage.getItem(NUV)||'null');return (m&&m.url&&m.chave)?m:null}catch(e){return null}};
+const marcoConta=()=>{const m=marco();return m.sync?new Date(m.sync).toLocaleString('pt-BR'):''};
+
 /* tela de entrada da conta */
 function telaConta(){
   if(document.getElementById('travaConta')||document.getElementById('trava'))return;
@@ -540,7 +695,8 @@ function telaConta(){
   const msg=document.createElement('div');msg.style.cssText='font-size:13.5px;color:#e4705f;min-height:18px';
   const fora=document.createElement('button');fora.type='button';fora.textContent='Usar só neste aparelho';
   fora.style.cssText='background:none;border:0;color:#a8ad9c;font-size:13px;text-decoration:underline;padding:6px';
-  fora.onclick=()=>{d.remove();marcaEstado('off','só neste aparelho')};
+  fora.onclick=()=>{d.remove();localStorage.setItem('curral-so-aqui','1');
+    marcaEstado('off','só neste aparelho');if(typeof render==='function'&&rota==='conta')render()};
   f.append(em,se,ok,novo,msg,fora);d.append(f);document.body.append(d);
   const trabalha=async(fn,rotulo)=>{
     msg.style.color='#e4705f';msg.textContent='';ok.disabled=novo.disabled=true;
@@ -553,7 +709,9 @@ function telaConta(){
           'Não importa que página abrir depois do link: volte para cá e toque em Entrar.';
       }else{
         d.remove();
+        localStorage.removeItem('curral-so-aqui');
         await window.NUVEM_SINCRONIZAR();
+        if(typeof render==='function')render();
       }
     }catch(e){msg.textContent=e.message||'Não consegui agora.'}
     ok.disabled=novo.disabled=false;ok.textContent=antes;
@@ -566,10 +724,14 @@ function telaConta(){
   setTimeout(()=>em.focus(),120);
 }
 window.NUVEM_TELA=telaConta;
+let jaPerguntou=false;
 function partidaNuvem(){
   if(!window.NUVEM_LIGADA())return;
-  if(window.NUVEM_LOGADO()){marcaEstado('warn','abrindo a conta…');window.NUVEM_SINCRONIZAR()}
-  else telaConta();
+  if(window.NUVEM_LOGADO()){marcaEstado('warn','abrindo a conta…');window.NUVEM_SINCRONIZAR();return}
+  if(jaPerguntou)return;
+  jaPerguntou=true;
+  if(localStorage.getItem('curral-so-aqui')==='1'){marcaEstado('off','só neste aparelho');return}
+  telaConta();
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>setTimeout(partidaNuvem,300));
 else setTimeout(partidaNuvem,300);
@@ -655,63 +817,8 @@ window.extraAjustes=function(g){
   }
   g.append(seg);
 
-  const nu=caixa('Conta na nuvem', window.NUVEM_LOGADO()?('entrou como '+window.NUVEM_LOGADO()):
-    (window.NUVEM_LIGADA()?'configurada, sem entrar':'não configurada'));
-  const c0=cfgNuvem()||{};
-  if(!window.NUVEM_LOGADO()){
-    const fm=el('div','form');
-    const l1=el('label');l1.append(el('span',null,'Endereço do projeto (Project URL)'));
-    const i1=el('input');i1.type='url';i1.id='nvurl';i1.placeholder='https://xxxx.supabase.co';i1.value=c0.url||'';
-    l1.append(i1);
-    const l2=el('label');l2.append(el('span',null,'Chave pública (anon public)'));
-    const i2=el('input');i2.type='text';i2.id='nvkey';i2.placeholder='eyJhbGciOi...';i2.value=c0.chave||'';
-    l2.append(i2);
-    fm.append(l1,l2);nu.append(fm);
-    const saida=el('div');saida.style.cssText='margin-top:10px;display:flex;flex-direction:column;gap:5px';
-    const lerCampos=()=>[(document.getElementById('nvurl').value||'').trim().replace(/\/+$/,''),
-                         (document.getElementById('nvkey').value||'').trim()];
-    const t=el('div','tools');
-    t.append(btn('Testar a ligação',async()=>{
-      const [u,k]=lerCampos();
-      saida.textContent='';saida.append(el('p','hint','Conferindo…'));
-      const passos=await window.NUVEM_TESTE(u,k);
-      saida.textContent='';
-      passos.forEach(x=>{
-        const l=el('div');l.style.cssText='display:flex;gap:8px;align-items:flex-start;font-size:13.5px';
-        const m=el('span',null,x.ok?'✓':'✕');
-        m.style.cssText='font-weight:700;color:'+(x.ok?'var(--ok)':'var(--crit)');
-        const c=el('span');c.append(document.createTextNode(x.txt));
-        if(x.dica){const d=el('div','hint');d.textContent=x.dica;d.style.marginTop='2px';c.append(d)}
-        l.append(m,c);saida.append(l);
-      });
-    },''));
-    t.append(btn('Guardar e entrar',()=>{
-      const u=(document.getElementById('nvurl').value||'').trim().replace(/\/+$/,'');
-      const k=(document.getElementById('nvkey').value||'').trim();
-      if(!/^https:\/\/.+/.test(u)||k.length<20){toast('Confira o endereço e a chave.');return}
-      localStorage.setItem(NUV,JSON.stringify({url:u,chave:k}));
-      window.NUVEM_TELA();
-    },'primary'));
-    if(window.NUVEM_LIGADA())t.append(btn('Esquecer este projeto',()=>{
-      localStorage.removeItem(NUV);localStorage.removeItem(SES);toast('Projeto esquecido.');render();
-    },'quiet'));
-    nu.append(t);nu.append(saida);
-    nu.append(el('p','hint','Crie um projeto grátis em supabase.com, rode o arquivo nuvem.sql no SQL Editor e copie '+
-      'aqui o Project URL e a chave anon public (Settings → API). A chave anon é pública de propósito: quem guarda '+
-      'os seus lançamentos a salvo é a regra por linha do banco, que só deixa cada conta ver a própria.'));
-  }else{
-    const t=el('div','tools');
-    t.append(btn('Sincronizar agora',async()=>{await window.NUVEM_SINCRONIZAR();toast('Conta em dia.')},'primary','nuvem'));
-    t.append(btn('Sair da conta',()=>{
-      if(!confirm('Sair da conta neste aparelho? Os lançamentos continuam guardados aqui.'))return;
-      window.NUVEM_SAIR();toast('Você saiu da conta.');render();
-    },'quiet'));
-    nu.append(t);
-    nu.append(el('p','hint','Cada lançamento é enviado para a sua conta poucos segundos depois de salvo. '+
-      'Sem internet, ele fica guardado no aparelho e sobe sozinho quando o sinal voltar. '+
-      'Para abrir em outro celular, instale o app lá e entre com o mesmo e-mail e senha.'));
-  }
-  g.append(nu);
+  /* a conta mora na aba Conta */
+
 
   const ex=caixa('Informações de fora', navigator.onLine?'com internet agora':'sem internet agora');
   const lx=el('label');lx.style.cssText='flex-direction:row;align-items:center;gap:9px';
