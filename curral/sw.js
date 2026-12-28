@@ -1,0 +1,24 @@
+/* Curral digital — service worker: o app abre sem internet. */
+const VERSAO='curral-v1';
+const ARQUIVOS=['./','./index.html','./shim.js','./echarts.min.js','./manifest.webmanifest',
+  './icone-192.png','./icone-512.png','./icone-maskable.png'];
+self.addEventListener('install',e=>{
+  e.waitUntil(caches.open(VERSAO).then(c=>c.addAll(ARQUIVOS)).then(()=>self.skipWaiting()));
+});
+self.addEventListener('activate',e=>{
+  e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==VERSAO).map(k=>caches.delete(k))))
+    .then(()=>self.clients.claim()));
+});
+self.addEventListener('fetch',e=>{
+  const u=new URL(e.request.url);
+  if(e.request.method!=='GET'||u.origin!==location.origin)return;
+  e.respondWith(
+    caches.match(e.request,{ignoreSearch:true}).then(c=>{
+      const rede=fetch(e.request).then(r=>{
+        if(r&&r.ok)caches.open(VERSAO).then(ca=>ca.put(e.request,r.clone()));
+        return r;
+      }).catch(()=>c||caches.match('./index.html'));
+      return c||rede;
+    })
+  );
+});

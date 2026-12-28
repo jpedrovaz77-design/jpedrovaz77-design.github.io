@@ -1,0 +1,2254 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#161a13">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Curral">
+<meta name="description" content="Gestão de gado de corte: peso, arrobas, custo por arroba, sanidade, reprodução, mercado e leilões.">
+<link rel="icon" href="icone-192.png">
+<link rel="apple-touch-icon" href="icone-192.png">
+<title>Curral digital</title>
+<meta name="claude:search" content="Plataforma de gestão para produtor de gado de corte: lotes, animais por brinco, pesagens com ganho médio diário, consumo de ração e sal, sanidade, reprodução, despesas, cotação da arroba com simulador de venda e agenda de leilões. Mostra arrobas por cabeça, custo por arroba produzida e margem contra o preço do dia. Visual de brinco e marcação de rebanho: coluna escura, etiquetas numeradas e tabelas densas, como um ERP de fazenda enxuto.">
+<style>@font-face{font-family:'Archivo';font-style:normal;font-weight:400 700;font-stretch:62% 125%;
+  font-display:swap;src:url(archivo.woff2) format('woff2')}</style>
+<script src="echarts.min.js" defer></script>
+<script src="shim.js"></script>
+<style>
+/* Mundo: brinco e marcação. Rail escuro de couro, chão de papel de talão,
+   etiqueta numerada amarela como assinatura, tabelas densas de curral. */
+:root{
+  --ground:#f1eee4;
+  --panel:#fffdf7;
+  --panel-2:#f8f5ea;
+  --rail:#19231a;
+  --rail-ink:#dfe4d6;
+  --rail-ink-2:#99a48f;
+  --ink:#1a201a;
+  --ink-2:#55604f;
+  --ink-3:#7d866f;
+  --line:#dbd5c3;
+  --line-2:#c6bfa9;
+  --tag:#edab1c;
+  --tag-2:#a9740a;
+  --tag-ink:#2e2203;
+  --ok:#2d7a4d;
+  --ok-bg:#e3f0e5;
+  --warn:#9a6310;
+  --warn-bg:#f8eeda;
+  --crit:#9e3122;
+  --crit-bg:#f7e4e0;
+  --info:#255d77;
+  --info-bg:#e2eef3;
+  --sel:#f6e3b0;
+  --shadow:0 1px 2px rgba(30,26,12,.06),0 6px 16px -8px rgba(30,26,12,.2);
+  --ui:'Archivo',system-ui,"Segoe UI",Arial,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --ground:#12160f;--panel:#1a1f15;--panel-2:#232a1c;--rail:#0c100b;--rail-ink:#e2e7d9;--rail-ink-2:#929c87;
+    --ink:#eceadc;--ink-2:#aab29e;--ink-3:#8b9380;--line:#2f3627;--line-2:#454d3b;
+    --tag:#f0b52e;--tag-2:#f0b52e;--tag-ink:#231a02;
+    --ok:#6cc48d;--ok-bg:#1b2e22;--warn:#e0ab52;--warn-bg:#2e2616;--crit:#e58e7d;--crit-bg:#331d19;
+    --info:#79b9d6;--info-bg:#152831;--sel:#4a3d1c;
+    --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 20px -10px rgba(0,0,0,.6);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --ground:#12160f;--panel:#1a1f15;--panel-2:#232a1c;--rail:#0c100b;--rail-ink:#e2e7d9;--rail-ink-2:#929c87;
+  --ink:#eceadc;--ink-2:#aab29e;--ink-3:#8b9380;--line:#2f3627;--line-2:#454d3b;
+  --tag:#f0b52e;--tag-2:#f0b52e;--tag-ink:#231a02;
+  --ok:#6cc48d;--ok-bg:#1b2e22;--warn:#e0ab52;--warn-bg:#2e2616;--crit:#e58e7d;--crit-bg:#331d19;
+  --info:#79b9d6;--info-bg:#152831;--sel:#4a3d1c;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 20px -10px rgba(0,0,0,.6);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--ground);color:var(--ink);font-family:var(--ui);font-size:14.5px;line-height:1.45;
+  -webkit-text-size-adjust:100%}
+::selection{background:var(--sel);color:var(--ink)}
+:focus-visible{outline:2.5px solid var(--tag);outline-offset:2px;border-radius:3px}
+*{scrollbar-color:var(--line-2) transparent}
+*::-webkit-scrollbar{height:9px;width:9px}
+*::-webkit-scrollbar-thumb{background:var(--line-2);border-radius:9px}
+*::-webkit-scrollbar-track{background:transparent}
+h1,h2,h3,h4{margin:0;font-weight:600}
+button{font:inherit;cursor:pointer;color:inherit}
+input,select,textarea{font:inherit;color:inherit}
+a{color:var(--info)}
+
+/* ---------- casca ---------- */
+.app{display:flex;min-height:100%}
+.rail{width:226px;flex:0 0 226px;background:var(--rail);color:var(--rail-ink);display:flex;flex-direction:column;
+  padding:16px 12px 12px;gap:14px;position:sticky;top:0;height:100vh}
+.mark{display:flex;align-items:center;gap:10px;padding:0 4px}
+.tagmark{display:grid;place-items:center;width:38px;height:30px;background:var(--tag);color:var(--tag-ink);
+  border-radius:4px 13px 13px 4px;font-stretch:72%;font-weight:700;font-size:15px;position:relative;flex:0 0 38px}
+.tagmark::before{content:"";position:absolute;left:5px;width:5px;height:5px;border-radius:50%;
+  background:var(--rail);box-shadow:inset 0 0 0 1px rgba(0,0,0,.25)}
+.mark b{font-size:15.5px;font-weight:600;letter-spacing:-.01em;display:block;line-height:1.15}
+.mark .sub{font-size:11.5px;color:var(--rail-ink-2);display:block;max-width:148px;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap}
+.railnav{display:flex;flex-direction:column;gap:1px;overflow-y:auto;flex:1;margin:0 -4px;padding:0 4px}
+.railnav button{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;color:var(--rail-ink-2);
+  text-align:left;padding:7px 9px;border-radius:7px;font-size:14px;font-weight:500}
+.railnav button svg{width:18px;height:18px;flex:0 0 18px;stroke:currentColor;fill:none;stroke-width:1.75;
+  stroke-linecap:round;stroke-linejoin:round}
+.railnav button .cnt{margin-left:auto;font-size:11.5px;font-variant-numeric:tabular-nums;font-stretch:80%;
+  background:rgba(255,255,255,.08);padding:1px 6px;border-radius:999px;min-width:22px;text-align:center}
+.railnav button:hover{background:rgba(255,255,255,.08);color:var(--rail-ink)}
+.railnav button[aria-current="page"]{background:var(--tag);color:var(--tag-ink);font-weight:600}
+.railnav button[aria-current="page"] .cnt{background:rgba(0,0,0,.16);color:var(--tag-ink)}
+.railfoot{border-top:1px solid rgba(255,255,255,.12);padding-top:10px;display:flex;flex-direction:column;gap:7px;
+  font-size:12px;color:var(--rail-ink-2)}
+.railfoot .row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ghostlink{background:none;border:1px solid rgba(255,255,255,.2);color:var(--rail-ink-2);border-radius:6px;
+  padding:3px 9px;font-size:12px}
+.ghostlink:hover{color:var(--rail-ink);border-color:rgba(255,255,255,.45)}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--rail-ink-2);flex:0 0 7px}
+.dot.on{background:#6cc48d}.dot.off{background:#e0ab52}
+
+main{flex:1;min-width:0;display:flex;flex-direction:column}
+.topbar{position:sticky;top:0;z-index:20;background:var(--ground);border-bottom:1px solid var(--line);
+  padding:14px clamp(14px,2.4vw,26px) 12px;display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between}
+.topbar h2{font-size:21px;letter-spacing:-.018em;text-wrap:balance}
+.topbar p{margin:2px 0 0;color:var(--ink-2);font-size:12.8px;max-width:64ch}
+.tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.content{padding:16px clamp(14px,2.4vw,26px) 90px;display:flex;flex-direction:column;gap:14px}
+
+/* ---------- controles ---------- */
+.btn{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line-2);background:var(--panel);
+  color:var(--ink);padding:7px 12px;border-radius:7px;font-weight:600;font-size:13.5px;line-height:1.2;
+  transition:background .15s,border-color .15s,color .15s}
+.btn svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.btn:hover{border-color:var(--ink-3);background:var(--panel-2)}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.btn.primary{background:var(--tag);border-color:var(--tag);color:var(--tag-ink)}
+.btn.primary:hover{background:#dda017;border-color:#dda017}
+.btn.quiet{background:transparent;border-color:transparent;color:var(--ink-2);font-weight:500}
+.btn.quiet:hover{background:var(--panel-2);color:var(--ink);border-color:var(--line)}
+.seg{display:inline-flex;border:1px solid var(--line-2);border-radius:7px;overflow:hidden;background:var(--panel)}
+.seg button{border:0;background:none;padding:6px 10px;font-size:12.5px;font-weight:500;color:var(--ink-2);
+  border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed="true"]{background:var(--sel);color:var(--ink);font-weight:600}
+.search{display:flex;align-items:center;gap:7px;border:1px solid var(--line-2);background:var(--panel);
+  border-radius:7px;padding:0 9px;min-width:172px}
+.search svg{width:15px;height:15px;stroke:var(--ink-3);fill:none;stroke-width:1.9;flex:0 0 15px}
+.search input{border:0;background:none;padding:7px 0;width:100%;font-size:13.5px}
+.search input:focus{outline:0}
+.search:focus-within{border-color:var(--tag);box-shadow:0 0 0 2px color-mix(in srgb,var(--tag) 30%,transparent)}
+
+/* ---------- etiqueta: a assinatura ---------- */
+.tag{display:inline-flex;align-items:center;padding:2px 9px 2px 16px;border-radius:3px 10px 10px 3px;
+  font-stretch:78%;font-weight:600;font-size:12.5px;font-variant-numeric:tabular-nums;position:relative;
+  background:var(--sel);color:var(--ink);border:1px solid color-mix(in srgb,var(--ink) 20%,transparent);
+  white-space:nowrap;max-width:230px;overflow:hidden;text-overflow:ellipsis}
+.tag::before{content:"";position:absolute;left:5px;top:50%;transform:translateY(-50%);width:5px;height:5px;
+  border-radius:50%;background:var(--panel);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 30%,transparent)}
+.tag.ok{background:var(--ok-bg);color:var(--ok);border-color:currentColor}
+.tag.warn{background:var(--warn-bg);color:var(--warn);border-color:currentColor}
+.tag.crit{background:var(--crit-bg);color:var(--crit);border-color:currentColor}
+.tag.info{background:var(--info-bg);color:var(--info);border-color:currentColor}
+.tag.plain{background:var(--panel-2);color:var(--ink-2);border-color:var(--line-2)}
+.chip{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:600;font-stretch:85%;
+  border:1px solid var(--line-2);background:var(--panel-2);color:var(--ink-2);white-space:nowrap}
+.chip.ok{color:var(--ok);background:var(--ok-bg);border-color:currentColor}
+.chip.warn{color:var(--warn);background:var(--warn-bg);border-color:currentColor}
+.chip.crit{color:var(--crit);background:var(--crit-bg);border-color:currentColor}
+.chip.info{color:var(--info);background:var(--info-bg);border-color:currentColor}
+
+/* ---------- blocos ---------- */
+.stats{display:flex;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);
+  border-radius:10px;overflow:hidden}
+.stat{flex:1 1 158px;max-width:340px;min-width:0;padding:11px 13px 12px;display:flex;flex-direction:column;
+  border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+.stat .k{font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--ink-3);font-weight:600;font-stretch:88%}
+.stat .v{font-size:25px;font-weight:600;font-stretch:76%;font-variant-numeric:tabular-nums;letter-spacing:-.01em;
+  line-height:1.12;margin-top:4px}
+.stat .s{font-size:12px;color:var(--ink-2);line-height:1.3;margin-top:2px}
+.stat.ok .v{color:var(--ok)}.stat.warn .v{color:var(--warn)}.stat.crit .v{color:var(--crit)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:13px 14px 14px}
+.panel>h3{font-size:14px;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;
+  gap:4px 10px;margin-bottom:9px}
+.panel>h3 small{font-weight:500;font-size:12px;color:var(--ink-3)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:14px;align-items:start}
+.line{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0;
+  border-bottom:1px solid var(--line);font-size:13.5px}
+.line:last-child{border-bottom:0}
+.line>span:first-child{min-width:0;display:flex;align-items:center;gap:7px;overflow:hidden}
+.line>span:first-child .txt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink-2)}
+.line b{font-weight:600;font-variant-numeric:tabular-nums;font-stretch:84%;white-space:nowrap}
+.bars{display:flex;flex-direction:column;gap:8px}
+.bar{display:grid;grid-template-columns:minmax(86px,32%) 1fr auto;gap:10px;align-items:center;font-size:13px}
+.bar .track{height:8px;background:var(--panel-2);border:1px solid var(--line);border-radius:2px;overflow:hidden}
+.bar .fill{height:100%;background:var(--tag)}
+.bar b{font-variant-numeric:tabular-nums;font-stretch:84%}
+.hint{font-size:12.2px;color:var(--ink-3);line-height:1.45;margin:9px 0 0}
+.note{display:flex;gap:10px;align-items:flex-start;background:var(--panel);border:1px solid var(--line);
+  border-radius:10px;padding:11px 13px;font-size:13.2px;flex-wrap:wrap}
+.note svg{width:18px;height:18px;flex:0 0 18px;stroke:var(--ink-3);fill:none;stroke-width:1.7;
+  stroke-linecap:round;stroke-linejoin:round;margin-top:1px}
+.note.alert{background:var(--warn-bg);border-color:color-mix(in srgb,var(--warn) 45%,transparent)}
+.note.alert svg{stroke:var(--warn)}
+.note>span{flex:1;min-width:200px}
+
+/* ---------- tabela ---------- */
+.tbl{border:1px solid var(--line);border-radius:10px;background:var(--panel);overflow:hidden}
+.tbl .scroll{overflow-x:auto;max-height:70vh;overflow-y:auto}
+table{border-collapse:separate;border-spacing:0;width:100%;font-size:13.4px}
+th,td{padding:7px 11px;text-align:left;white-space:nowrap;border-bottom:1px solid var(--line)}
+thead th{position:sticky;top:0;z-index:2;background:var(--panel-2);font-size:10.5px;letter-spacing:.08em;
+  text-transform:uppercase;color:var(--ink-3);font-weight:600;font-stretch:88%;border-bottom:1px solid var(--line-2);
+  user-select:none}
+thead th.sortable{cursor:pointer}
+thead th.sortable:hover{color:var(--ink)}
+thead th .ar{margin-left:3px;color:var(--tag-2)}
+td.r,th.r{text-align:right;font-variant-numeric:tabular-nums;font-stretch:84%}
+tbody tr:hover td{background:var(--panel-2)}
+tbody tr:last-child td{border-bottom:0}
+tfoot td{position:sticky;bottom:0;background:var(--panel-2);font-weight:600;border-top:1px solid var(--line-2);
+  border-bottom:0;font-variant-numeric:tabular-nums;font-stretch:84%}
+tr.flash td{animation:flash 1.2s ease-out}
+@keyframes flash{from{background:var(--sel)}to{background:transparent}}
+@media (prefers-reduced-motion:reduce){tr.flash td{animation:none}}
+.rowacts{display:flex;gap:4px;justify-content:flex-end}
+.iconbtn{border:1px solid transparent;background:none;border-radius:6px;padding:3px;display:grid;place-items:center;
+  color:var(--ink-3)}
+.iconbtn svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.iconbtn:hover{color:var(--ink);border-color:var(--line-2);background:var(--panel)}
+.iconbtn.danger:hover{color:var(--crit);border-color:currentColor}
+
+/* ---------- vazio e carregando ---------- */
+.empty{padding:26px 18px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px}
+.empty svg{width:26px;height:26px;stroke:var(--ink-3);fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.empty b{font-size:14.5px}
+.empty p{margin:0;color:var(--ink-2);font-size:13px;max-width:48ch;line-height:1.45}
+.skel{height:13px;border-radius:3px;background:linear-gradient(90deg,var(--panel-2),var(--line),var(--panel-2));
+  background-size:200% 100%;animation:sk 1.4s linear infinite;margin-bottom:10px}
+@keyframes sk{to{background-position:-200% 0}}
+
+/* ---------- diálogo ---------- */
+dialog{border:1px solid var(--line-2);border-radius:12px;background:var(--panel);color:var(--ink);padding:0;
+  width:min(620px,calc(100vw - 24px));box-shadow:var(--shadow)}
+dialog::backdrop{background:rgba(12,16,10,.6)}
+dialog header{padding:13px 15px 11px;border-bottom:1px solid var(--line);display:flex;align-items:center;
+  justify-content:space-between;gap:10px}
+dialog header h3{font-size:16px}
+dialog .body{padding:14px 15px;max-height:min(64vh,540px);overflow:auto}
+dialog footer{padding:11px 15px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:8px;
+  background:var(--panel-2);border-radius:0 0 11px 11px}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(152px,1fr));gap:11px}
+label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--ink-2);font-weight:600}
+label>input,label>select,label>textarea{background:var(--ground);border:1px solid var(--line-2);border-radius:7px;
+  padding:7px 9px;font-weight:400;font-size:14px;width:100%}
+label>input:focus,label>select:focus,label>textarea:focus{outline:0;border-color:var(--tag);
+  box-shadow:0 0 0 2px color-mix(in srgb,var(--tag) 32%,transparent)}
+label.wide{grid-column:1/-1}
+.pickers{display:grid;grid-template-columns:repeat(auto-fit,minmax(152px,1fr));gap:8px}
+.pick{display:flex;align-items:center;gap:9px;border:1px solid var(--line-2);background:var(--ground);
+  border-radius:9px;padding:10px 11px;text-align:left;font-size:13.5px}
+.pick svg{width:17px;height:17px;flex:0 0 17px;stroke:var(--ink-2);fill:none;stroke-width:1.8;
+  stroke-linecap:round;stroke-linejoin:round}
+.pick:hover{border-color:var(--tag);background:var(--sel)}
+.pick b{display:block;font-weight:600}
+.pick small{display:block;font-weight:400;font-size:11.5px;color:var(--ink-3)}
+
+/* ---------- aviso flutuante ---------- */
+.toasts{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:90;display:flex;
+  flex-direction:column;gap:8px;align-items:center;pointer-events:none}
+.toast{pointer-events:auto;background:var(--rail);color:var(--rail-ink);border-radius:9px;padding:9px 11px 9px 14px;
+  display:flex;align-items:center;gap:12px;font-size:13.5px;box-shadow:var(--shadow);max-width:calc(100vw - 28px)}
+.toast button{background:none;border:1px solid rgba(255,255,255,.3);color:#f0b52e;border-radius:6px;
+  padding:3px 9px;font-size:12.5px;font-weight:600}
+.toast button:hover{background:rgba(255,255,255,.12)}
+
+canvas.chart{width:100%;height:164px;display:block}
+.cht{width:100%}
+
+/* ---------- barra de comando ---------- */
+.cmd{background:var(--panel);border:1px solid var(--line-2);border-radius:12px;padding:10px 11px;
+  display:flex;gap:9px;align-items:flex-start;box-shadow:var(--shadow)}
+.cmd .ia{display:grid;place-items:center;width:30px;height:30px;flex:0 0 30px;border-radius:8px;
+  background:var(--tag);color:var(--tag-ink)}
+.cmd .ia svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.cmd .campo{flex:1;min-width:0;display:flex;flex-direction:column;gap:7px}
+.cmd textarea{width:100%;border:0;background:none;resize:none;font-size:15px;line-height:1.4;padding:5px 0 0;
+  min-height:30px;max-height:110px}
+.cmd textarea:focus{outline:0}
+.cmd .sugs{display:flex;gap:6px;flex-wrap:wrap}
+.sug{border:1px solid var(--line-2);background:var(--ground);color:var(--ink-2);border-radius:999px;
+  padding:3px 10px;font-size:12.5px}
+.sug:hover{border-color:var(--tag);background:var(--sel);color:var(--ink)}
+.cmd .lado{display:flex;gap:6px;align-items:center}
+.mic{border:1px solid var(--line-2);background:var(--panel);border-radius:9px;width:36px;height:36px;
+  display:grid;place-items:center;color:var(--ink-2)}
+.mic svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.mic:hover{border-color:var(--tag);color:var(--ink)}
+.mic[data-on="1"]{background:var(--crit-bg);border-color:var(--crit);color:var(--crit);animation:pulsa 1.4s ease-in-out infinite}
+@keyframes pulsa{50%{box-shadow:0 0 0 5px color-mix(in srgb,var(--crit) 18%,transparent)}}
+@media (prefers-reduced-motion:reduce){.mic[data-on="1"]{animation:none}}
+.enviar{width:36px;height:36px;padding:0;display:grid;place-items:center}
+.enviar svg{width:17px;height:17px}
+.prev{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.prevcard{border:1px solid var(--line-2);border-radius:10px;padding:9px 11px;background:var(--ground);
+  display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.prevcard .corpo{flex:1;min-width:180px}
+.prevcard .tit{font-weight:600;font-size:13.5px;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.prevcard .det{font-size:12.5px;color:var(--ink-2);margin-top:2px}
+.pensando{display:inline-flex;gap:4px;align-items:center;color:var(--ink-3);font-size:13px}
+.pensando i{width:5px;height:5px;border-radius:50%;background:var(--ink-3);animation:bolinha 1.1s infinite}
+.pensando i:nth-child(2){animation-delay:.15s}.pensando i:nth-child(3){animation-delay:.3s}
+@keyframes bolinha{0%,60%,100%{opacity:.25}30%{opacity:1}}
+
+/* ---------- consultor ---------- */
+.chat{display:flex;flex-direction:column;gap:11px;max-height:62vh;overflow-y:auto;padding-right:4px}
+.msg{max-width:min(78ch,92%);padding:10px 13px;border-radius:12px;font-size:14px;line-height:1.55;white-space:pre-wrap}
+.msg.eu{align-self:flex-end;background:var(--sel);border:1px solid color-mix(in srgb,var(--tag) 45%,transparent)}
+.msg.ele{align-self:flex-start;background:var(--panel-2);border:1px solid var(--line)}
+.msg .fontes{margin-top:8px;display:flex;flex-direction:column;gap:3px;font-size:12.5px}
+.ask{display:flex;gap:8px;align-items:flex-end;margin-top:12px}
+.ask textarea{flex:1;border:1px solid var(--line-2);background:var(--ground);border-radius:9px;padding:9px 10px;
+  font-size:14.5px;resize:none;min-height:42px;max-height:130px}
+.ask textarea:focus{outline:0;border-color:var(--tag);box-shadow:0 0 0 2px color-mix(in srgb,var(--tag) 30%,transparent)}
+
+/* ---------- fotos ---------- */
+.thumb{width:34px;height:34px;border-radius:7px;object-fit:cover;border:1px solid var(--line-2);
+  background:var(--panel-2);display:block;cursor:zoom-in}
+.cel-brinco{display:flex;align-items:center;gap:8px}
+.fotocampo{display:flex;gap:11px;align-items:center;flex-wrap:wrap}
+.fotocampo .moldura{width:66px;height:66px;border-radius:9px;border:1px dashed var(--line-2);
+  display:grid;place-items:center;overflow:hidden;background:var(--ground);flex:0 0 66px}
+.fotocampo .moldura img{width:100%;height:100%;object-fit:cover}
+.fotocampo .moldura svg{width:20px;height:20px;stroke:var(--ink-3);fill:none;stroke-width:1.6;
+  stroke-linecap:round;stroke-linejoin:round}
+.fotocampo input[type=file]{display:none}
+.lupa{border:1px solid var(--line-2);background:var(--panel);border-radius:6px;padding:2px 7px;
+  font-size:12px;font-weight:600;color:var(--ink-2);display:inline-flex;align-items:center;gap:5px}
+.lupa svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.lupa:hover{border-color:var(--tag);color:var(--ink)}
+#dlgImg{width:min(820px,calc(100vw - 24px));padding:0;background:var(--panel)}
+#dlgImg img{display:block;width:100%;max-height:78vh;object-fit:contain;background:#000;border-radius:11px 11px 0 0}
+#dlgImg footer{border-radius:0 0 11px 11px}
+
+/* ---------- celular ---------- */
+.fab{display:none}
+@media (max-width:900px){
+  .app{flex-direction:column}
+  .rail{width:auto;flex:none;height:auto;position:static;padding:10px 10px 0;gap:10px}
+  .railnav{flex-direction:row;overflow-x:auto;gap:4px;padding-bottom:9px;margin:0}
+  .railnav button{white-space:nowrap;padding:7px 11px;flex:0 0 auto;width:auto}
+  .railnav button .cnt{display:none}
+  .railfoot{border-top:0;padding:0 0 9px;flex-direction:row;justify-content:space-between;align-items:center}
+  .topbar{padding:12px 14px 10px}
+  .topbar h2{font-size:19px}
+  .content{padding:12px 14px 96px}
+  .stat .v{font-size:22px}
+  .tbl .scroll{max-height:none}
+  .tbl .scroll tbody td:first-child,.tbl .scroll thead th:first-child{position:sticky;left:0;z-index:1;background:var(--panel)}
+  .tbl .scroll thead th:first-child{z-index:3;background:var(--panel-2)}
+  .fab{display:inline-flex;position:fixed;right:16px;bottom:16px;z-index:40;box-shadow:var(--shadow);
+    padding:13px 18px;border-radius:999px;font-size:15px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="rail">
+    <div class="mark">
+      <span class="tagmark" aria-hidden="true">CD</span>
+      <span><b>Curral digital</b><span class="sub" id="fazenda">gestão de gado de corte</span></span>
+    </div>
+    <nav class="railnav" id="nav" aria-label="Setores"></nav>
+    <div class="railfoot">
+      <div class="row">
+        <span style="display:inline-flex;align-items:center;gap:6px"><span class="dot" id="syncDot"></span><span id="syncTxt">conectando</span></span>
+        <button class="ghostlink" id="btnTema" type="button">tema</button>
+      </div>
+      <div class="row" style="font-size:11.5px"><span>N lança · / busca</span></div>
+    </div>
+  </aside>
+  <main>
+    <div class="topbar" id="topbar"></div>
+    <div class="content" id="view"></div>
+  </main>
+</div>
+<button class="btn primary fab" id="fab" type="button">Lançar</button>
+<div class="toasts" id="toasts"></div>
+
+<dialog id="dlgImg">
+  <img id="imgGrande" alt="Foto ampliada">
+  <footer>
+    <button class="btn quiet" type="button" id="imgApagar">Remover foto</button>
+    <button class="btn primary" type="button" id="imgFechar">Fechar</button>
+  </footer>
+</dialog>
+
+<dialog id="dlg">
+  <form id="form" method="dialog">
+    <header><h3 id="dlgTitle">Lançar</h3><button class="iconbtn" type="button" id="dlgX" aria-label="Fechar"></button></header>
+    <div class="body"><div class="fields" id="dlgFields"></div></div>
+    <footer>
+      <button class="btn quiet" type="button" id="dlgCancel">Cancelar</button>
+      <button class="btn primary" type="submit" id="dlgOk">Salvar</button>
+    </footer>
+  </form>
+</dialog>
+
+<script>
+/* ===================== base ===================== */
+const $=s=>document.querySelector(s);
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const BRL=n=>(n==null||isNaN(n)?'—':Number(n).toLocaleString('pt-BR',{style:'currency',currency:'BRL',maximumFractionDigits:2}));
+const BRL0=n=>(n==null||isNaN(n)?'—':Number(n).toLocaleString('pt-BR',{style:'currency',currency:'BRL',maximumFractionDigits:0}));
+const NUM=(n,d=1)=>(n==null||isNaN(n)?'—':Number(n).toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d}));
+const INT=n=>(n==null||isNaN(n)?'—':Math.round(n).toLocaleString('pt-BR'));
+const hoje=()=>new Date().toISOString().slice(0,10);
+const dBR=s=>{if(!s)return'—';const p=String(s).split('-');return p.length===3?p[2]+'/'+p[1]+'/'+p[0]:String(s)};
+const dias=(a,b)=>Math.round((new Date(b)-new Date(a))/86400000);
+const maisDias=(d,n)=>new Date(new Date(d).getTime()+n*86400000).toISOString().slice(0,10);
+const ARROBA_KG=15, GESTACAO=285;
+
+const I={
+  painel:'M4 4h6.5v6.5H4zM13.5 4H20v4.2h-6.5zM13.5 11.7H20V20h-6.5zM4 13.8h6.5V20H4z',
+  rebanho:'M3 10h18M3 15h18M7 5.5v13M12 5.5v13M17 5.5v13',
+  animais:'M20 4.5h-5.3L4.8 14.4a1.6 1.6 0 0 0 0 2.3l2.5 2.5a1.6 1.6 0 0 0 2.3 0L19.5 9.3zM16.8 7.7h.01',
+  pesagens:'M12 3.2v17.6M5.5 20.8h13M3.2 7.6 12 5l8.8 2.6M6.4 7.9 3.4 14a3.2 3.2 0 0 0 6 0zM17.6 7.9 14.6 14a3.2 3.2 0 0 0 6 0z',
+  nutricao:'M12 21V9.4M12 9.4C12 6.9 13.6 5.2 16 5.2c0 2.5-1.6 4.2-4 4.2zM12 13.5c0-2.5-1.6-4.2-4-4.2 0 2.5 1.6 4.2 4 4.2zM12 17.6c0-2.5 1.6-4.2 4-4.2 0 2.5-1.6 4.2-4 4.2z',
+  sanidade:'m16.5 2.5 5 5M20 4 18.5 2.5M16 6.5l1.5 1.5M13.8 7.7 16.3 10 8 18.3H4.6v-3.4zM11 10.5l2.5 2.5',
+  reproducao:'M20.5 12a8.5 8.5 0 1 1-2.6-6.1M20.5 3.8v4.3h-4.3',
+  custos:'M3.2 6.3h17.6v11.4H3.2zM12 14.4a2.4 2.4 0 1 0 0-4.8 2.4 2.4 0 0 0 0 4.8M6.5 9.2h.01M17.5 14.8h.01',
+  mercado:'M3.2 17.4 8.4 12l3.8 3.4 7-7.8M16 7.3h4.8v4.8',
+  leiloes:'m13.4 3.6 7 7M11.5 5.5l7 7-2.9 2.9-7-7zM9.2 10.6l4.2 4.2-5.6 5.6-4.2-4.2zM3.2 21h8.6',
+  ajustes:'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6M12 3v2.6M12 18.4V21M3 12h2.6M18.4 12H21M5.6 5.6l1.9 1.9M16.5 16.5l1.9 1.9M18.4 5.6l-1.9 1.9M7.5 16.5l-1.9 1.9',
+  busca:'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14M20.5 20.5 16 16',
+  mais:'M12 5v14M5 12h14',
+  lapis:'m15.5 4.5 4 4M4 20h4L19.5 8.5l-4-4L4 16z',
+  lixo:'M4.5 6.5h15M9.5 6.5V4h5v2.5M6.5 6.5 7.5 20h9l1-13.5M10 10v6M14 10v6',
+  x:'M6 6l12 12M18 6 6 18',
+  vazio:'M4.5 7.5h15v12h-15zM4.5 11.5h15M8.5 4.5v3M15.5 4.5v3',
+  aviso:'M12 4 2.8 20h18.4zM12 10v4M12 17h.01',
+  nuvem:'M7 18a4 4 0 0 1 .6-8 5.2 5.2 0 0 1 10 1.3A3.4 3.4 0 0 1 17 18z',
+  baixar:'M12 4v10m0 0 4-4m-4 4-4-4M4.5 18.5h15',
+  ia:'M12 3.2 13.9 9l5.8 2-5.8 2-1.9 5.8L10.1 13 4.3 11l5.8-2zM18.5 3.2v3M20 4.7h-3',
+  mic:'M12 3.6a2.6 2.6 0 0 1 2.6 2.6v5.2a2.6 2.6 0 0 1-5.2 0V6.2A2.6 2.6 0 0 1 12 3.6M5.8 11a6.2 6.2 0 0 0 12.4 0M12 17.2V21M8.6 21h6.8',
+  enviar:'M4.5 12h13M12 6.5 17.5 12 12 17.5',
+  consultor:'M20 14.5a2.5 2.5 0 0 1-2.5 2.5H8l-4 3.5v-14A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5zM8.5 8.5h7M8.5 12h4',
+  camera:'M4 8.5h3.2l1.5-2.3h6.6l1.5 2.3H20v10H4zM12 16.4a3.4 3.4 0 1 0 0-6.8 3.4 3.4 0 0 0 0 6.8',
+  nota:'M6 3.2h9.5L19 6.8V20.8H6zM15 3.2v4h4M9 11h7M9 14.5h7M9 18h4',
+  lupa:'M11 17.5a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13M19.5 19.5 15.6 15.6',
+  web:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M3.2 9.5h17.6M3.2 14.5h17.6M12 3.2c2.2 2.4 3.4 5.5 3.4 8.8S14.2 18.4 12 20.8c-2.2-2.4-3.4-5.5-3.4-8.8S9.8 5.6 12 3.2'
+};
+function ico(n,cls){
+  const s=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  s.setAttribute('viewBox','0 0 24 24');s.setAttribute('aria-hidden','true');if(cls)s.setAttribute('class',cls);
+  const p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('d',I[n]||I.mais);
+  s.append(p);return s;
+}
+
+/* ===================== estado ===================== */
+const COLS=['lotes','animais','pesagens','nutricao','sanidade','reproducao','despesas','vendas','cotacoes','leiloes'];
+let S={lotes:[],animais:[],pesagens:[],nutricao:[],sanidade:[],reproducao:[],despesas:[],vendas:[],cotacoes:[],leiloes:[],
+       config:{fazenda:'',rendimento:52,metaPeso:540,precoDesejado:0}};
+let DB=null, demo=false, carregando=true, rota='painel', flashId=null, editando=null;
+let ui={busca:'',periodo:'tudo',ordem:{}};
+
+function dadosDemo(){
+  const L=[{id:'l1',nome:'Lote 1 — Recria',pasto:'Pasto Baixada',categoria:'Garrote',qtd:48,dataEntrada:'2026-06-10',pesoEntrada:268,obs:''},
+           {id:'l2',nome:'Lote 2 — Engorda',pasto:'Pasto Sede',categoria:'Boi',qtd:62,dataEntrada:'2026-04-02',pesoEntrada:372,obs:'Suplementação proteica'},
+           {id:'l3',nome:'Lote 3 — Cria',pasto:'Pasto Capoeira',categoria:'Vaca',qtd:35,dataEntrada:'2025-11-20',pesoEntrada:410,obs:'Matrizes nelore'}];
+  const P=[{id:'p1',data:'2026-09-15',loteId:'l1',pesoMedio:318,qtd:48,obs:''},
+           {id:'p2',data:'2026-12-10',loteId:'l1',pesoMedio:372,qtd:48,obs:''},
+           {id:'p3',data:'2026-09-15',loteId:'l2',pesoMedio:448,qtd:62,obs:''},
+           {id:'p4',data:'2026-12-18',loteId:'l2',pesoMedio:506,qtd:62,obs:'Pré-embarque'},
+           {id:'p5',data:'2026-11-05',loteId:'l3',pesoMedio:438,qtd:35,obs:''}];
+  const N=[{id:'n1',data:'2026-11-01',loteId:'l2',tipo:'Proteinado',qtd:1200,custo:5880,obs:'20 sacos'},
+           {id:'n2',data:'2026-11-03',loteId:'l1',tipo:'Sal mineral',qtd:400,custo:1520,obs:''},
+           {id:'n3',data:'2026-12-01',loteId:'l2',tipo:'Ração',qtd:2400,custo:4320,obs:'Terminação'},
+           {id:'n4',data:'2026-12-05',loteId:'l3',tipo:'Sal mineral',qtd:300,custo:1140,obs:''},
+           {id:'n5',data:'2026-12-12',loteId:'l1',tipo:'Silagem',qtd:5000,custo:1750,obs:'Silo próprio'}];
+  const Sa=[{id:'s1',data:'2026-10-08',loteId:'l1',produto:'Ivermectina 3,15%',tipo:'Vermífugo',dose:'1 mL/50 kg',custo:720,proxima:'2027-01-08',obs:''},
+            {id:'s2',data:'2026-11-20',loteId:'l2',produto:'Carrapaticida pour-on',tipo:'Carrapaticida',dose:'10 mL/100 kg',custo:930,proxima:'2027-01-05',obs:''},
+            {id:'s3',data:'2026-05-15',loteId:'l3',produto:'Vacina aftosa',tipo:'Vacina',dose:'2 mL',custo:420,proxima:'2026-11-15',obs:'Campanha'}];
+  const D=[{id:'d1',data:'2026-12-05',categoria:'Mão de obra',descricao:'Diária de vaqueiro',valor:2400,loteId:''},
+           {id:'d2',data:'2026-12-02',categoria:'Combustível',descricao:'Diesel — trato e cerca',valor:860,loteId:''},
+           {id:'d3',data:'2026-11-18',categoria:'Pasto',descricao:'Ureia para pastagem',valor:3150,loteId:'l2'},
+           {id:'d4',data:'2026-10-30',categoria:'Maquinário',descricao:'Manutenção do trator',valor:1480,loteId:''}];
+  const V=[{id:'v1',data:'2026-09-28',descricao:'Venda frigorífico — 18 bois',cabecas:18,arrobas:324,preco:318,valor:103032,comprador:'Frigorífico regional'}];
+  const C=[{id:'c1',data:'2026-10-01',praca:'Indicador B3/Cepea — SP',valor:308},
+           {id:'c2',data:'2026-11-01',praca:'Indicador B3/Cepea — SP',valor:316},
+           {id:'c3',data:'2026-12-01',praca:'Indicador B3/Cepea — SP',valor:325},
+           {id:'c4',data:'2026-12-20',praca:'Praça local',valor:321}];
+  const Le=[{id:'e1',data:'2027-01-15',nome:'Leilão Virtual Boi Gordo',local:'Transmissão Canal do Boi',cidade:'Araçatuba/SP',categoria:'Boi gordo',obs:'Lotes de 18 cabeças'},
+            {id:'e2',data:'2027-01-29',nome:'Leilão Reposição Nelore',local:'Recinto Parque de Exposições',cidade:'Barretos/SP',categoria:'Reposição',obs:'Garrotes e bezerros'},
+            {id:'e3',data:'2027-02-12',nome:'Leilão Fazenda Boa Vista',local:'Presencial + online',cidade:'Uberaba/MG',categoria:'Matrizes',obs:''}];
+  const A=[{id:'a1',brinco:'0147',nome:'Jabuticaba',loteId:'l3',sexo:'Fêmea',categoria:'Vaca',nascimento:'2021-03-12',raca:'Nelore',origem:'Nascido na fazenda',mae:'',status:'Ativo',pesoAtual:468,obs:'Matriz de boa cria'},
+           {id:'a2',brinco:'0152',nome:'Pérola',loteId:'l3',sexo:'Fêmea',categoria:'Vaca',nascimento:'2020-08-02',raca:'Nelore',origem:'Nascido na fazenda',mae:'',status:'Ativo',pesoAtual:502,obs:''},
+           {id:'a3',brinco:'0163',nome:'Estrela',loteId:'l3',sexo:'Fêmea',categoria:'Novilha',nascimento:'2024-05-21',raca:'Nelore x Angus',origem:'Nascido na fazenda',mae:'0147',status:'Ativo',pesoAtual:396,obs:'Primeira cobertura'},
+           {id:'a4',brinco:'T01',nome:'Imperador',loteId:'l3',sexo:'Macho',categoria:'Touro',nascimento:'2022-01-15',raca:'Nelore',origem:'Comprado',mae:'',status:'Ativo',pesoAtual:812,obs:'Reprodutor do rebanho'},
+           {id:'a5',brinco:'0301',nome:'',loteId:'l1',sexo:'Macho',categoria:'Garrote',nascimento:'2025-07-30',raca:'Nelore',origem:'Nascido na fazenda',mae:'0152',status:'Ativo',pesoAtual:374,obs:''}];
+  const R=[{id:'r1',data:'2026-02-10',matrizId:'a1',tipo:'Cobertura',touro:'T01 — Imperador',resultado:'',bezerro:'',sexoBezerro:'',peso:null,obs:'Monta natural'},
+           {id:'r2',data:'2026-04-05',matrizId:'a1',tipo:'Diagnóstico de gestação',touro:'',resultado:'Prenha',bezerro:'',sexoBezerro:'',peso:null,obs:'Ultrassom'},
+           {id:'r3',data:'2026-11-22',matrizId:'a1',tipo:'Parição',touro:'',resultado:'',bezerro:'0402',sexoBezerro:'Macho',peso:32,obs:'Parto normal'},
+           {id:'r4',data:'2026-09-18',matrizId:'a2',tipo:'IA',touro:'Sêmen — Angus 4421',resultado:'',bezerro:'',sexoBezerro:'',peso:null,obs:'IATF'},
+           {id:'r5',data:'2026-11-10',matrizId:'a2',tipo:'Diagnóstico de gestação',touro:'',resultado:'Prenha',bezerro:'',sexoBezerro:'',peso:null,obs:''},
+           {id:'r6',data:'2026-10-28',matrizId:'a3',tipo:'Cobertura',touro:'T01 — Imperador',resultado:'',bezerro:'',sexoBezerro:'',peso:null,obs:'Novilha de 30 meses'},
+           {id:'r7',data:'2026-06-14',matrizId:'a2',tipo:'Desmame',touro:'',resultado:'',bezerro:'0301',sexoBezerro:'Macho',peso:198,obs:'7 meses'}];
+  return {lotes:L,animais:A,reproducao:R,pesagens:P,nutricao:N,sanidade:Sa,despesas:D,vendas:V,cotacoes:C,leiloes:Le,
+          config:{fazenda:'Fazenda exemplo',rendimento:52,metaPeso:540,precoDesejado:330}};
+}
+
+/* ===================== cálculos ===================== */
+const rend=()=>Number(S.config.rendimento||52)/100;
+const kgToAt=kg=>kg*rend()/ARROBA_KG;
+const cotObj=()=>[...S.cotacoes].sort((a,b)=>String(b.data).localeCompare(String(a.data)))[0]||null;
+const cotacao=()=>{const c=cotObj();return c?Number(c.valor):0};
+const lote=id=>S.lotes.find(l=>l.id===id);
+const nomeLote=id=>lote(id)?.nome||'—';
+const soma=(a,k)=>a.reduce((s,x)=>s+Number(x[k]||0),0);
+function pesagensLote(id){return S.pesagens.filter(p=>p.loteId===id&&!p.animalId).sort((a,b)=>a.data.localeCompare(b.data))}
+function lotePeso(l){const p=pesagensLote(l.id);return p.length?Number(p[p.length-1].pesoMedio):Number(l.pesoEntrada||0)}
+function loteData(l){const p=pesagensLote(l.id);return p.length?p[p.length-1].data:l.dataEntrada}
+function gmd(l){
+  const p=pesagensLote(l.id);let a,b;
+  if(p.length>=2){a={d:p[p.length-2].data,w:+p[p.length-2].pesoMedio};b={d:p[p.length-1].data,w:+p[p.length-1].pesoMedio}}
+  else if(p.length===1&&l.dataEntrada){a={d:l.dataEntrada,w:+l.pesoEntrada||0};b={d:p[0].data,w:+p[0].pesoMedio}}
+  else return null;
+  const dd=dias(a.d,b.d);if(!dd||dd<=0||!a.w)return null;
+  return (b.w-a.w)/dd;
+}
+const cabecas=()=>S.lotes.reduce((s,l)=>s+Number(l.qtd||0),0);
+const pesoTotal=()=>S.lotes.reduce((s,l)=>s+lotePeso(l)*Number(l.qtd||0),0);
+const arrobasTotal=()=>kgToAt(pesoTotal());
+const custoNutricao=a=>soma(a||S.nutricao,'custo');
+const custoSanidade=a=>soma(a||S.sanidade,'custo');
+const custoOutros=a=>soma(a||S.despesas,'valor');
+const custoTotal=()=>custoNutricao()+custoSanidade()+custoOutros();
+const receita=()=>soma(S.vendas,'valor');
+function arrobasProduzidas(){
+  return S.lotes.reduce((s,l)=>{const g=lotePeso(l)-Number(l.pesoEntrada||0);return s+(g>0?kgToAt(g)*Number(l.qtd||0):0)},0);
+}
+const custoPorArroba=()=>{const a=arrobasProduzidas();return a>0?custoTotal()/a:null};
+function custosPorLote(){
+  const m={};S.lotes.forEach(l=>m[l.id]={nome:l.nome,v:0});
+  const add=(id,v)=>{if(m[id])m[id].v+=Number(v||0)};
+  S.nutricao.forEach(n=>add(n.loteId,n.custo));S.sanidade.forEach(n=>add(n.loteId,n.custo));S.despesas.forEach(n=>add(n.loteId,n.valor));
+  return Object.values(m).sort((a,b)=>b.v-a.v);
+}
+function consumoPorTipo(a){
+  const m={};(a||S.nutricao).forEach(n=>{const k=n.tipo||'Outro';m[k]=m[k]||{kg:0,custo:0};
+    m[k].kg+=Number(n.qtd||0);m[k].custo+=Number(n.custo||0)});
+  return Object.entries(m).sort((x,y)=>y[1].custo-x[1].custo);
+}
+const alertasSanidade=()=>S.sanidade.filter(s=>s.proxima).map(s=>({...s,d:dias(hoje(),s.proxima)}))
+  .filter(s=>s.d<=45).sort((a,b)=>a.d-b.d);
+const proximosLeiloes=()=>S.leiloes.map(l=>({...l,d:dias(hoje(),l.data)})).filter(l=>l.d>=-1).sort((a,b)=>a.d-b.d);
+function prontos(){
+  const meta=Number(S.config.metaPeso||540);
+  return S.lotes.map(l=>{
+    const p=lotePeso(l),g=gmd(l),falta=meta-p;
+    const prev=(g&&g>0&&falta>0)?Math.ceil(falta/g):(falta<=0?0:null);
+    return {l,peso:p,gmd:g,falta,prev,data:prev?maisDias(hoje(),prev):(prev===0?hoje():null)};
+  }).sort((a,b)=>(a.prev??9e9)-(b.prev??9e9));
+}
+const animal=id=>S.animais.find(a=>a.id===id);
+const nomeAnimal=id=>{const a=animal(id);return a?(a.brinco+(a.nome?' '+a.nome:'')):'—'};
+const pesagensAnimal=id=>S.pesagens.filter(p=>p.animalId===id).sort((a,b)=>a.data.localeCompare(b.data));
+function animalPeso(a){const p=pesagensAnimal(a.id);return p.length?Number(p[p.length-1].pesoMedio):Number(a.pesoAtual||0)}
+function animalData(a){const p=pesagensAnimal(a.id);return p.length?p[p.length-1].data:''}
+function animalGMD(a){const p=pesagensAnimal(a.id);if(p.length<2)return null;
+  const x=p[p.length-2],y=p[p.length-1],dd=dias(x.data,y.data);
+  return dd>0?(Number(y.pesoMedio)-Number(x.pesoMedio))/dd:null}
+const idadeMeses=n=>n?Math.max(0,Math.round(dias(n,hoje())/30.44)):null;
+const matrizes=()=>S.animais.filter(a=>a.sexo==='Fêmea'&&a.status==='Ativo'&&a.categoria!=='Bezerra');
+const eventosMatriz=id=>S.reproducao.filter(r=>r.matrizId===id).sort((a,b)=>a.data.localeCompare(b.data));
+function situacaoMatriz(a){
+  let cob=null,diag=null,parto=null;
+  eventosMatriz(a.id).forEach(e=>{
+    if(e.tipo==='Cobertura'||e.tipo==='IA'){cob=e;diag=null}
+    if(e.tipo==='Diagnóstico de gestação')diag=e;
+    if(e.tipo==='Parição'||e.tipo==='Aborto'){parto=e;cob=null;diag=null}
+  });
+  if(cob){
+    const prev=maisDias(cob.data,GESTACAO),d=dias(hoje(),prev);
+    if(diag&&diag.resultado==='Vazia')return{st:'Vazia',cls:'crit',prev:null,d:null};
+    if(diag&&diag.resultado==='Prenha')return{st:'Prenha',cls:'ok',prev,d};
+    return{st:'Coberta, sem diagnóstico',cls:'warn',prev,d};
+  }
+  if(parto){const dd=dias(parto.data,hoje());
+    return{st:dd<60?('Parida há '+dd+' d'):'Vazia, pronta para cobrir',cls:dd<60?'ok':'plain',prev:null,d:null}}
+  return{st:'Sem registro',cls:'plain',prev:null,d:null};
+}
+const partosPrevistos=()=>matrizes().map(a=>({a,s:situacaoMatriz(a)})).filter(x=>x.s.prev).sort((x,y)=>x.s.d-y.s.d);
+function indicesRepro(){
+  const m=matrizes();
+  const cob=S.reproducao.filter(r=>r.tipo==='Cobertura'||r.tipo==='IA');
+  const diag=S.reproducao.filter(r=>r.tipo==='Diagnóstico de gestação');
+  const prenhas=diag.filter(r=>r.resultado==='Prenha').length;
+  const partos=S.reproducao.filter(r=>r.tipo==='Parição');
+  const desm=S.reproducao.filter(r=>r.tipo==='Desmame');
+  const pd=desm.filter(d=>d.peso).map(d=>Number(d.peso));
+  const ints=[];m.forEach(a=>{const p=eventosMatriz(a.id).filter(e=>e.tipo==='Parição');
+    for(let i=1;i<p.length;i++)ints.push(dias(p[i-1].data,p[i].data))});
+  return{matrizes:m.length,cob:cob.length,prenhez:diag.length?prenhas/diag.length*100:null,
+    partos:partos.length,desmames:desm.length,
+    pesoDesmame:pd.length?pd.reduce((a,b)=>a+b,0)/pd.length:null,
+    intervalo:ints.length?ints.reduce((a,b)=>a+b,0)/ints.length:null,
+    natalidade:m.length?partos.length/m.length*100:null};
+}
+const PERIODOS={'30':'30 dias','90':'90 dias','365':'12 meses','tudo':'tudo'};
+const noPeriodo=d=>(ui.periodo==='tudo'||!d)?true:dias(d,hoje())<=Number(ui.periodo);
+function filtra(arr,campos){
+  const q=ui.busca.trim().toLowerCase();
+  return arr.filter(o=>{
+    if(o.data&&!noPeriodo(o.data))return false;
+    if(!q)return true;
+    return campos.some(f=>String(f(o)??'').toLowerCase().includes(q));
+  });
+}
+
+/* ===================== persistência ===================== */
+const LS='curral-digital-v1';
+const saveLocal=()=>{try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}};
+function loadLocal(){
+  try{const r=localStorage.getItem(LS);if(!r)return false;const o=JSON.parse(r);
+    COLS.forEach(c=>{if(Array.isArray(o[c]))S[c]=o[c]});if(o.config)S.config={...S.config,...o.config};return true}
+  catch(e){return false}
+}
+function setSync(cls,txt){const d=$('#syncDot');if(!d)return;d.className='dot '+cls;$('#syncTxt').textContent=txt}
+async function conectar(){
+  let pronto=false;
+  const limite=setTimeout(()=>{if(!pronto){carregando=false;setSync('ok','guardado no aparelho');render()}},10000);
+  let db=null;try{db=await window.claude?.use?.('db')}catch(e){}
+  pronto=true;clearTimeout(limite);DB=db;
+  if(!DB){carregando=false;setSync('ok','guardado no aparelho');render();return}
+  try{
+    let achou=false;
+    for(const c of COLS){
+      const snap=await DB.collection(c).get();
+      if(snap&&snap.docs&&snap.docs.length){S[c]=snap.docs.map(d=>({id:d.id,...d.data()}));achou=true}
+    }
+    const cfg=await DB.doc('config/geral').get();
+    if(cfg&&cfg.exists){S.config={...S.config,...cfg.data()};achou=true}
+    if(achou){demo=false;saveLocal()}
+    setSync('on','salvo na conta');
+  }catch(e){setSync('ok','guardado no aparelho');DB=null}
+  carregando=false;render();
+}
+async function gravar(col,obj,aviso){
+  const novo=!S[col].some(x=>x.id===obj.id);
+  S[col]=S[col].filter(x=>x.id!==obj.id).concat([obj]);
+  demo=false;saveLocal();flashId=obj.id;render();
+  if(aviso)toast((novo?'Lançado: ':'Atualizado: ')+aviso);
+  if(DB){try{const{id,...rest}=obj;await DB.doc(col+'/'+id).set(rest)}catch(e){setSync('off','não salvou na conta')}}
+}
+async function apagarDireto(col,id){
+  S[col]=S[col].filter(x=>x.id!==id);saveLocal();
+  if(DB){try{await DB.doc(col+'/'+id).delete()}catch(e){}}
+}
+function excluir(col,id,rotulo){
+  const obj=S[col].find(x=>x.id===id);if(!obj)return;
+  apagarDireto(col,id);render();
+  toast('Excluído: '+rotulo,{acao:'Desfazer',fn:()=>gravar(col,obj)});
+}
+async function gravarConfig(){saveLocal();render();if(DB){try{await DB.doc('config/geral').set(S.config)}catch(e){}}}
+async function salvarTudo(){
+  if(!DB){toast('Sem conexão com a conta. Os dados seguem neste aparelho.');render();return}
+  setSync('off','salvando');
+  for(const c of COLS)for(const o of S[c]){const{id,...rest}=o;try{await DB.doc(c+'/'+id).set(rest)}catch(e){}}
+  try{await DB.doc('config/geral').set(S.config)}catch(e){}
+  demo=false;saveLocal();setSync('on','salvo na conta');toast('Tudo guardado na sua conta.');render();
+}
+
+/* ===================== aviso flutuante ===================== */
+function toast(txt,opt){
+  const t=el('div','toast');t.append(el('span',null,txt));
+  if(opt&&opt.acao){const b=el('button',null,opt.acao);b.type='button';
+    b.onclick=()=>{opt.fn();t.remove()};t.append(b)}
+  $('#toasts').append(t);
+  setTimeout(()=>t.remove(),(opt&&opt.acao)?8000:3600);
+}
+
+/* ===================== formulários ===================== */
+const CAT_LOTE=['Bezerro','Bezerra','Garrote','Novilha','Boi','Vaca','Touro'];
+const CAT_DESP=['Mão de obra','Combustível','Pasto','Maquinário','Frete','Impostos e taxas','Arrendamento','Energia','Compra de animais','Outro'];
+const TIPO_NUT=['Ração','Sal mineral','Proteinado','Silagem','Núcleo','Caroço de algodão','Outro'];
+const TIPO_SAN=['Vacina','Vermífugo','Carrapaticida','Antibiótico','Vitamina','Mosquicida','Outro'];
+const FORMS={
+  lotes:{t:'lote',rot:o=>o.nome,f:[
+    {k:'nome',l:'Nome do lote',t:'text',req:1,wide:1},
+    {k:'categoria',l:'Categoria',t:'select',o:CAT_LOTE},
+    {k:'qtd',l:'Cabeças',t:'number',req:1,min:0},
+    {k:'pasto',l:'Pasto ou piquete',t:'text'},
+    {k:'dataEntrada',l:'Entrada no lote',t:'date'},
+    {k:'pesoEntrada',l:'Peso médio de entrada (kg)',t:'number',min:0},
+    {k:'obs',l:'Observações',t:'text',wide:1}]},
+  pesagens:{t:'pesagem',rot:o=>o.animalId?nomeAnimal(o.animalId):nomeLote(o.loteId),f:[
+    {k:'data',l:'Data',t:'date',req:1},
+    {k:'loteId',l:'Lote (pesagem do lote)',t:'lote'},
+    {k:'animalId',l:'Animal (pesagem individual)',t:'animal'},
+    {k:'pesoMedio',l:'Peso médio (kg por cabeça)',t:'number',req:1,min:1},
+    {k:'qtd',l:'Cabeças pesadas',t:'number',min:0},
+    {k:'obs',l:'Observações',t:'text',wide:1}]},
+  animais:{t:'animal',rot:o=>o.brinco,f:[
+    {k:'brinco',l:'Brinco',t:'text',req:1},
+    {k:'nome',l:'Nome (opcional)',t:'text'},
+    {k:'sexo',l:'Sexo',t:'select',o:['Fêmea','Macho']},
+    {k:'categoria',l:'Categoria',t:'select',o:CAT_LOTE},
+    {k:'loteId',l:'Lote',t:'lote'},
+    {k:'nascimento',l:'Nascimento',t:'date'},
+    {k:'raca',l:'Raça',t:'text'},
+    {k:'mae',l:'Brinco da mãe',t:'text'},
+    {k:'origem',l:'Origem',t:'select',o:['Nascido na fazenda','Comprado','Recebido']},
+    {k:'pesoAtual',l:'Peso atual (kg)',t:'number',min:0},
+    {k:'status',l:'Situação',t:'select',o:['Ativo','Vendido','Morto','Descartado']},
+    {k:'foto',l:'Foto do animal',t:'foto',wide:1},
+    {k:'obs',l:'Observações',t:'text',wide:1}]},
+  nutricao:{t:'consumo',rot:o=>o.tipo,f:[
+    {k:'data',l:'Data',t:'date',req:1},
+    {k:'loteId',l:'Lote',t:'lote'},
+    {k:'tipo',l:'Insumo',t:'select',o:TIPO_NUT},
+    {k:'qtd',l:'Quantidade (kg)',t:'number',req:1,min:0},
+    {k:'custo',l:'Custo total (R$)',t:'number',min:0},
+    {k:'nota',l:'Foto da nota fiscal',t:'foto',wide:1},
+    {k:'obs',l:'Observações',t:'text',wide:1}]},
+  sanidade:{t:'manejo sanitário',rot:o=>o.produto,f:[
+    {k:'data',l:'Data da aplicação',t:'date',req:1},
+    {k:'loteId',l:'Lote',t:'lote'},
+    {k:'tipo',l:'Tipo',t:'select',o:TIPO_SAN},
+    {k:'produto',l:'Produto',t:'text',req:1},
+    {k:'dose',l:'Dose',t:'text'},
+    {k:'custo',l:'Custo total (R$)',t:'number',min:0},
+    {k:'proxima',l:'Próxima dose',t:'date'},
+    {k:'nota',l:'Foto da nota fiscal',t:'foto',wide:1},
+    {k:'obs',l:'Observações',t:'text',wide:1}]},
+  reproducao:{t:'evento de reprodução',rot:o=>o.tipo+' · '+nomeAnimal(o.matrizId),f:[
+    {k:'data',l:'Data',t:'date',req:1},
+    {k:'matrizId',l:'Matriz (brinco)',t:'animal',req:1},
+    {k:'tipo',l:'Evento',t:'select',o:['Cobertura','IA','Diagnóstico de gestação','Parição','Desmame','Aborto']},
+    {k:'touro',l:'Touro ou sêmen',t:'text'},
+    {k:'resultado',l:'Resultado do diagnóstico',t:'select',o:['','Prenha','Vazia']},
+    {k:'bezerro',l:'Brinco do bezerro',t:'text'},
+    {k:'sexoBezerro',l:'Sexo do bezerro',t:'select',o:['','Fêmea','Macho']},
+    {k:'peso',l:'Peso ao nascer ou desmame (kg)',t:'number',min:0},
+    {k:'obs',l:'Observações',t:'text',wide:1}]},
+  despesas:{t:'despesa',rot:o=>o.descricao,f:[
+    {k:'data',l:'Data',t:'date',req:1},
+    {k:'categoria',l:'Categoria',t:'select',o:CAT_DESP},
+    {k:'descricao',l:'Descrição',t:'text',req:1,wide:1},
+    {k:'valor',l:'Valor (R$)',t:'number',req:1,min:0},
+    {k:'loteId',l:'Lote (opcional)',t:'lote'},
+    {k:'nota',l:'Foto da nota fiscal',t:'foto',wide:1}]},
+  vendas:{t:'venda',rot:o=>o.descricao,f:[
+    {k:'data',l:'Data',t:'date',req:1},
+    {k:'descricao',l:'Descrição',t:'text',req:1,wide:1},
+    {k:'cabecas',l:'Cabeças',t:'number',min:0},
+    {k:'arrobas',l:'Arrobas vendidas',t:'number',min:0},
+    {k:'preco',l:'R$ por arroba',t:'number',min:0},
+    {k:'valor',l:'Valor recebido (R$) — vazio, calcula',t:'number',min:0},
+    {k:'comprador',l:'Comprador',t:'text',wide:1}]},
+  cotacoes:{t:'cotação',rot:o=>BRL(o.valor),f:[
+    {k:'data',l:'Data',t:'date',req:1},
+    {k:'valor',l:'R$ por arroba',t:'number',req:1,min:1},
+    {k:'praca',l:'Praça ou fonte',t:'text',wide:1}]},
+  leiloes:{t:'leilão',rot:o=>o.nome,f:[
+    {k:'data',l:'Data',t:'date',req:1},
+    {k:'nome',l:'Nome do leilão',t:'text',req:1,wide:1},
+    {k:'categoria',l:'Categoria',t:'text'},
+    {k:'cidade',l:'Cidade/UF',t:'text'},
+    {k:'local',l:'Local ou canal',t:'text',wide:1},
+    {k:'obs',l:'Observações',t:'text',wide:1}]}
+};
+function abrir(col,id){
+  const def=FORMS[col];if(!def)return;
+  editando={col,id};
+  const at=id?S[col].find(x=>x.id===id):null;
+  $('#dlgTitle').textContent=(at?'Editar ':'Lançar ')+def.t;
+  const box=$('#dlgFields');box.className='fields';box.textContent='';
+  def.f.forEach(f=>{
+    const lab=el('label',f.wide?'wide':'');lab.append(el('span',null,f.l));
+    let inp;
+    if(f.t==='select'){inp=el('select');f.o.forEach(o=>{const op=el('option',null,o||'—');op.value=o;inp.append(op)})}
+    else if(f.t==='lote'||f.t==='animal'){
+      inp=el('select');const z=el('option',null,'—');z.value='';inp.append(z);
+      (f.t==='lote'?S.lotes.map(l=>[l.id,l.nome])
+        :S.animais.filter(a=>a.status!=='Morto').map(a=>[a.id,nomeAnimal(a.id)+' · '+(a.sexo||'')]))
+        .forEach(([v,t])=>{const o=el('option',null,t);o.value=v;inp.append(o)});
+    }
+    else if(f.t==='foto'){
+      inp=el('input');inp.type='hidden';inp.value=at&&at[f.k]?at[f.k]:'';
+      const cx=el('div','fotocampo'),mold=el('div','moldura');
+      const pinta=()=>{
+        mold.textContent='';
+        if(inp.value){const im=el('img');im.src=urlFoto(inp.value);im.alt='';mold.append(im)}
+        else mold.append(ico('camera'));
+      };
+      pinta();
+      const arq=el('input');arq.type='file';arq.accept='image/*';arq.id='file_'+f.k;
+      const bt=btn(ARQ?'Tirar ou escolher foto':'Fotos indisponíveis',()=>arq.click(),'');
+      if(!ARQ)bt.disabled=true;
+      const rm=btn('Remover',()=>{inp.value='';pinta();rm.style.display='none'},'quiet');
+      rm.style.display=inp.value?'':'none';
+      arq.addEventListener('change',async()=>{
+        const file=arq.files&&arq.files[0];if(!file)return;
+        bt.disabled=true;bt.lastChild.textContent='Guardando…';
+        const id=await subirFoto(file);
+        bt.disabled=false;bt.lastChild.textContent='Trocar foto';
+        if(id){inp.value=id;pinta();rm.style.display=''}
+      });
+      const dir=el('div');dir.style.cssText='display:flex;gap:7px;flex-wrap:wrap';dir.append(bt,rm);
+      cx.append(mold,dir,arq,inp);
+      lab.append(cx);box.append(lab);return;
+    }
+    else{inp=el('input');inp.type=f.t;if(f.t==='number'){inp.step='any';if(f.min!=null)inp.min=f.min}}
+    inp.id='f_'+f.k;inp.name=f.k;if(f.req)inp.required=true;
+    let v=at?at[f.k]:'';
+    if(!at&&f.t==='date'&&f.k==='data')v=hoje();
+    inp.value=(v==null?'':v);
+    lab.append(inp);box.append(lab);
+  });
+  $('#dlgOk').textContent='Salvar';$('#dlgOk').style.display='';$('#dlgCancel').textContent='Cancelar';
+  $('#dlg').showModal();
+  setTimeout(()=>box.querySelector('input,select')?.focus(),20);
+}
+$('#imgFechar').onclick=()=>$('#dlgImg').close();
+$('#imgApagar').onclick=()=>{
+  if(fotoAberta&&fotoAberta.aoRemover)fotoAberta.aoRemover(fotoAberta.id);
+  $('#dlgImg').close();
+};
+$('#dlgImg').addEventListener('close',()=>{$('#imgGrande').removeAttribute('src');fotoAberta=null});
+$('#dlgX').append(ico('x'));
+$('#dlgX').onclick=()=>$('#dlg').close();
+$('#dlgCancel').onclick=()=>$('#dlg').close();
+$('#form').addEventListener('submit',e=>{
+  if(!editando)return;
+  const{col,id}=editando,def=FORMS[col];
+  const obj={id:id||uid()};
+  def.f.forEach(f=>{const v=$('#f_'+f.k).value;obj[f.k]=f.t==='number'?(v===''?null:Number(v)):v});
+  if(col==='pesagens'&&!obj.loteId&&!obj.animalId){
+    e.preventDefault();
+    const c=$('#f_loteId');c.setCustomValidity('Escolha o lote ou o animal que foi pesado.');c.reportValidity();
+    setTimeout(()=>c.setCustomValidity(''),50);return;
+  }
+  if(col==='pesagens'&&obj.animalId)obj.loteId='';
+  if(col==='vendas'&&!obj.valor&&obj.arrobas&&obj.preco)obj.valor=obj.arrobas*obj.preco;
+  const rot=def.rot(obj);editando=null;gravar(col,obj,rot);
+});
+$('#dlg').addEventListener('close',()=>{
+  $('#dlgFields').className='fields';$('#dlgOk').style.display='';$('#dlgOk').textContent='Salvar';
+  $('#dlgCancel').textContent='Cancelar';editando=null;
+});
+function lancar(){
+  const ops=[['pesagens','Pesagem','peso de lote ou animal'],['nutricao','Consumo','ração, sal, silagem'],
+    ['sanidade','Manejo sanitário','vacina, vermífugo, carrapaticida'],['despesas','Despesa','diária, diesel, pasto'],
+    ['cotacoes','Cotação','preço da arroba hoje'],['reproducao','Reprodução','cobertura, parto, desmame'],
+    ['lotes','Lote','novo lote no pasto'],['animais','Animal','cadastro por brinco'],
+    ['vendas','Venda','boi vendido'],['leiloes','Leilão','data de remate']];
+  editando=null;
+  $('#dlgTitle').textContent='O que você quer lançar?';
+  const box=$('#dlgFields');box.className='pickers';box.textContent='';
+  ops.forEach(([c,t,s])=>{
+    const b=el('button','pick');b.type='button';
+    b.append(ico(I[c]?c:(c==='vendas'||c==='cotacoes'?'custos':'mais')));
+    const w=el('span');w.append(el('b',null,t),el('small',null,s));b.append(w);
+    b.onclick=()=>{$('#dlg').close();setTimeout(()=>abrir(c),80)};
+    box.append(b);
+  });
+  $('#dlgOk').style.display='none';$('#dlgCancel').textContent='Fechar';
+  $('#dlg').showModal();
+}
+$('#fab').onclick=lancar;
+
+/* ===================== peças ===================== */
+function stat(k,v,s,cls){
+  const d=el('div','stat '+(cls||''));d.append(el('div','k',k),el('div','v',v));
+  if(s)d.append(el('div','s',s));return d;
+}
+function stats(list){const w=el('div','stats');list.forEach(x=>x&&w.append(x));return w}
+function tag(txt,cls){return el('span','tag '+(cls||''),txt)}
+function chip(txt,cls){return el('span','chip '+(cls||''),txt)}
+function caixa(titulo,sub){
+  const p=el('div','panel'),h=el('h3');h.append(document.createTextNode(titulo));
+  if(sub)h.append(el('small',null,sub));p.append(h);return p;
+}
+function linha(etiqueta,etiquetaCls,texto,valor){
+  const r=el('div','line'),s=el('span');
+  if(etiqueta)s.append(tag(etiqueta,etiquetaCls));
+  if(texto)s.append(el('span','txt',texto));
+  r.append(s);
+  const b=el('b');if(valor instanceof Node)b.append(valor);else b.textContent=valor==null?'':String(valor);
+  r.append(b);return r;
+}
+function vazio(titulo,texto,acao){
+  const d=el('div','empty');d.append(ico('vazio'),el('b',null,titulo),el('p',null,texto));
+  if(acao)d.append(acao);return d;
+}
+function btn(txt,fn,cls,icone){
+  const b=el('button','btn '+(cls||''));b.type='button';
+  if(icone)b.append(ico(icone));
+  b.append(document.createTextNode(txt));b.onclick=fn;return b;
+}
+function acoesLinha(col,id,rotulo){
+  const d=el('div','rowacts');
+  const e=el('button','iconbtn');e.type='button';e.title='Editar';e.setAttribute('aria-label','Editar '+rotulo);
+  e.append(ico('lapis'));e.onclick=()=>abrir(col,id);
+  const x=el('button','iconbtn danger');x.type='button';x.title='Excluir';x.setAttribute('aria-label','Excluir '+rotulo);
+  x.append(ico('lixo'));x.onclick=()=>excluir(col,id,rotulo);
+  d.append(e,x);return d;
+}
+function tabela(id,cols,rows,op){
+  op=op||{};
+  const ord=ui.ordem[id];
+  if(ord){
+    const c=cols.find(c=>c.l===ord.col);
+    if(c&&c.v){
+      rows=[...rows].sort((a,b)=>{
+        const x=c.v(a),y=c.v(b);
+        const r=(typeof x==='number'&&typeof y==='number')?(x-y)
+          :String(x??'').localeCompare(String(y??''),'pt-BR',{numeric:true});
+        return ord.dir==='desc'?-r:r;
+      });
+    }
+  }
+  const w=el('div','tbl');
+  if(!rows.length){w.append(op.vazio||vazio('Nada aqui ainda','Lance o primeiro registro desta tela.'));return w}
+  const sc=el('div','scroll'),t=el('table'),th=el('thead'),tr=el('tr');
+  cols.forEach(c=>{
+    const h=el('th',c.r?'r':'');
+    if(c.v){
+      h.classList.add('sortable');h.tabIndex=0;h.setAttribute('role','button');
+      if(ord&&ord.col===c.l)h.setAttribute('aria-sort',ord.dir==='asc'?'ascending':'descending');
+      const go=()=>{const d=(ord&&ord.col===c.l&&ord.dir==='asc')?'desc':'asc';ui.ordem[id]={col:c.l,dir:d};salvaUi();render()};
+      h.onclick=go;h.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();go()}};
+    }
+    h.append(document.createTextNode(c.l));
+    if(ord&&ord.col===c.l)h.append(el('span','ar',ord.dir==='asc'?'▲':'▼'));
+    tr.append(h);
+  });
+  th.append(tr);t.append(th);
+  const tb=el('tbody');
+  rows.forEach(r=>{
+    const row=el('tr');
+    if(flashId&&r.id===flashId)row.className='flash';
+    cols.forEach(c=>{
+      const td=el('td',c.r?'r':'');const v=c.get(r);
+      if(v instanceof Node)td.append(v);else td.textContent=(v==null||v==='')?'—':String(v);
+      row.append(td);
+    });
+    tb.append(row);
+  });
+  t.append(tb);
+  if(op.totais){
+    const tf=el('tfoot'),fr=el('tr');
+    cols.forEach((c,i)=>{const td=el('td',c.r?'r':'');
+      td.textContent=i===0?('Total · '+rows.length):(op.totais[c.l]?op.totais[c.l](rows):'');
+      fr.append(td)});
+    tf.append(fr);t.append(tf);
+  }
+  sc.append(t);w.append(sc);return w;
+}
+function grafico(pontos,cv){
+  const ctx=cv.getContext('2d'),dpr=window.devicePixelRatio||1;
+  const W=cv.clientWidth||600,H=cv.clientHeight||164;cv.width=W*dpr;cv.height=H*dpr;ctx.scale(dpr,dpr);
+  const cs=getComputedStyle(document.body);
+  const ink=cs.getPropertyValue('--ink').trim(),acc=cs.getPropertyValue('--tag').trim(),
+        lnc=cs.getPropertyValue('--line').trim(),mut=cs.getPropertyValue('--ink-3').trim();
+  ctx.clearRect(0,0,W,H);
+  ctx.font='11.5px Archivo, sans-serif';
+  if(!pontos.length){ctx.fillStyle=mut;ctx.fillText('Lance uma cotação para o histórico aparecer.',10,H/2);return}
+  const pad={l:56,r:12,t:18,b:22};
+  const vs=pontos.map(p=>p.v),min=Math.min(...vs)*0.97,max=Math.max(...vs)*1.03;
+  const X=i=>pad.l+(pontos.length===1?(W-pad.l-pad.r)/2:i*(W-pad.l-pad.r)/(pontos.length-1));
+  const Y=v=>pad.t+(max-v)/((max-min)||1)*(H-pad.t-pad.b);
+  ctx.strokeStyle=lnc;ctx.lineWidth=1;ctx.fillStyle=mut;
+  [max,(max+min)/2,min].forEach(v=>{const y=Math.round(Y(v))+.5;
+    ctx.beginPath();ctx.moveTo(pad.l,y);ctx.lineTo(W-pad.r,y);ctx.stroke();
+    ctx.fillText('R$ '+Math.round(v),6,y+4)});
+  ctx.beginPath();pontos.forEach((p,i)=>i?ctx.lineTo(X(i),Y(p.v)):ctx.moveTo(X(i),Y(p.v)));
+  ctx.strokeStyle=acc;ctx.lineWidth=2.2;ctx.lineJoin='round';ctx.stroke();
+  ctx.lineTo(X(pontos.length-1),H-pad.b);ctx.lineTo(X(0),H-pad.b);ctx.closePath();
+  const grd=ctx.createLinearGradient(0,pad.t,0,H-pad.b);
+  grd.addColorStop(0,acc+'3d');grd.addColorStop(1,acc+'08');ctx.fillStyle=grd;ctx.fill();
+  pontos.forEach((p,i)=>{if(i===pontos.length-1)return;
+    ctx.beginPath();ctx.arc(X(i),Y(p.v),2.6,0,7);ctx.fillStyle=acc;ctx.fill()});
+  const L=pontos.length-1,last=pontos[L];
+  ctx.beginPath();ctx.arc(X(L),Y(last.v),4.4,0,7);ctx.fillStyle=acc;ctx.fill();
+  ctx.fillStyle=ink;ctx.font='600 12.5px Archivo, sans-serif';
+  const rot='R$ '+NUM(last.v,2);
+  ctx.fillText(rot,Math.min(W-pad.r-ctx.measureText(rot).width,Math.max(pad.l,X(L)-28)),Math.max(13,Y(last.v)-10));
+  ctx.fillStyle=mut;ctx.font='11.5px Archivo, sans-serif';
+  ctx.fillText(dBR(pontos[0].d),pad.l,H-5);
+  if(L>0){const t2=dBR(last.d);ctx.fillText(t2,W-pad.r-ctx.measureText(t2).width,H-5)}
+}
+
+
+/* ===================== capacidades ===================== */
+let IA=null,VOZ=null,BAIXAR=null,ARQ=null,limitesIA={};
+async function capacidades(){
+  try{IA=await window.claude?.use?.('sample')}catch(e){}
+  if(IA){try{limitesIA=(await IA.limits())||{}}catch(e){limitesIA={}}}
+  try{VOZ=await window.claude?.use?.('dictation')}catch(e){}
+  try{BAIXAR=await window.claude?.use?.('downloads')}catch(e){}
+  try{ARQ=await window.claude?.use?.('assets')}catch(e){}
+  render();
+}
+
+/* ===================== fotos ===================== */
+const urlFoto=id=>!id?'':(window.FOTO_URL?window.FOTO_URL(id):'/_blob/'+id);
+function reduzir(file,lado){
+  lado=lado||1400;
+  return new Promise(res=>{
+    const img=new Image(),u=URL.createObjectURL(file);
+    img.onload=()=>{
+      const e=Math.min(1,lado/Math.max(img.width,img.height));
+      if(e===1&&file.size<900000){URL.revokeObjectURL(u);return res(file)}
+      const cv=document.createElement('canvas');
+      cv.width=Math.round(img.width*e);cv.height=Math.round(img.height*e);
+      cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
+      URL.revokeObjectURL(u);
+      cv.toBlob(b=>res(b||file),'image/jpeg',.82);
+    };
+    img.onerror=()=>{URL.revokeObjectURL(u);res(file)};
+    img.src=u;
+  });
+}
+async function subirFoto(file){
+  if(!ARQ){toast('Este aparelho não deixou guardar fotos.');return null}
+  try{
+    const b=await reduzir(file);
+    const r=await ARQ.upload(b);
+    return r&&r.id?r.id:null;
+  }catch(e){toast('Não consegui guardar a foto'+((e&&e.message)?': '+e.message:'.'));return null}
+}
+let fotoAberta=null;
+function verFoto(id,aoRemover){
+  if(!id)return;
+  fotoAberta={id,aoRemover};
+  $('#imgGrande').src=urlFoto(id);
+  $('#imgApagar').style.display=aoRemover?'':'none';
+  $('#dlgImg').showModal();
+}
+function miniatura(id,rotulo,aoRemover){
+  if(!id)return null;
+  const i=el('img','thumb');i.src=urlFoto(id);i.alt='Foto de '+(rotulo||'registro');i.loading='lazy';
+  i.onclick=()=>verFoto(id,aoRemover);
+  return i;
+}
+function botaoNota(id,rotulo){
+  if(!id)return '—';
+  const b=el('button','lupa');b.type='button';b.append(ico('lupa'),document.createTextNode('ver'));
+  b.setAttribute('aria-label','Ver a nota de '+(rotulo||''));
+  b.onclick=()=>verFoto(id);return b;
+}
+
+/* ===================== gráficos ===================== */
+let graficos=[];
+function limpaGraficos(){graficos.forEach(g=>{try{g.dispose()}catch(e){}});graficos=[]}
+function cores(){
+  const cs=getComputedStyle(document.body),g=n=>cs.getPropertyValue(n).trim();
+  return{ink:g('--ink'),ink2:g('--ink-2'),ink3:g('--ink-3'),line:g('--line'),line2:g('--line-2'),
+    tag:g('--tag'),ok:g('--ok'),warn:g('--warn'),crit:g('--crit'),info:g('--info'),panel:g('--panel')};
+}
+function eixoBase(c){
+  return{
+    grid:{left:8,right:14,top:26,bottom:4,containLabel:true},
+    textStyle:{fontFamily:'Archivo, system-ui, sans-serif',color:c.ink2},
+    tooltip:{trigger:'axis',backgroundColor:c.panel,borderColor:c.line2,borderWidth:1,
+      textStyle:{color:c.ink,fontSize:12.5},axisPointer:{type:'line',lineStyle:{color:c.line2}}},
+    legend:{top:0,icon:'roundRect',itemWidth:9,itemHeight:9,textStyle:{color:c.ink2,fontSize:12}}
+  };
+}
+function grafico(alt,monta){
+  const d=el('div','cht');d.style.height=alt+'px';
+  requestAnimationFrame(()=>{
+    if(!window.echarts||!d.isConnected)return;
+    let inst;try{inst=echarts.init(d,null,{renderer:'canvas'})}catch(e){return}
+    try{inst.setOption(monta(cores()))}catch(e){}
+    graficos.push(inst);
+    try{new ResizeObserver(()=>{try{inst.resize()}catch(e){}}).observe(d)}catch(e){}
+  });
+  return d;
+}
+const mesBR=d=>{const[a,m]=String(d).split('-');return m+'/'+String(a).slice(2)};
+function optCotacao(){
+  const pts=[...S.cotacoes].sort((a,b)=>a.data.localeCompare(b.data));
+  const cpa=custoPorArroba(),alvo=Number(S.config.precoDesejado||0);
+  const vs=pts.map(p=>Number(p.valor));
+  let lo=Math.min(...vs),hi=Math.max(...vs);
+  const perto=x=>x!=null&&x>0&&x>lo*0.55&&x<hi*1.8;
+  const linhas=[];
+  if(perto(cpa))linhas.push(['custo',cpa,'crit','insideStartTop']);
+  if(perto(alvo))linhas.push(['alvo',alvo,'ok','insideEndTop']);
+  linhas.forEach(([,v])=>{lo=Math.min(lo,v);hi=Math.max(hi,v)});
+  const folga=Math.max((hi-lo)*0.15,2);
+  return c=>{
+    const marcas=linhas.map(([n,v,cor,pos])=>({yAxis:v,
+      lineStyle:{color:c[cor],type:'dashed',width:1.4},
+      label:{formatter:n+' '+BRL(v),color:c[cor],fontSize:11,position:pos}}));
+    return{...eixoBase(c),legend:{show:false},
+      xAxis:{type:'category',data:pts.map(p=>dBR(p.data)),boundaryGap:false,
+        axisLine:{lineStyle:{color:c.line2}},axisTick:{show:false},axisLabel:{fontSize:11,color:c.ink3}},
+      yAxis:{type:'value',min:Math.floor(lo-folga),max:Math.ceil(hi+folga),
+        splitLine:{lineStyle:{color:c.line}},
+        axisLabel:{fontSize:11,color:c.ink3,formatter:v=>'R$ '+v}},
+      tooltip:{...eixoBase(c).tooltip,valueFormatter:v=>BRL(v)},
+      series:[{name:'Arroba',type:'line',smooth:.25,symbolSize:7,data:pts.map(p=>Number(p.valor)),
+        lineStyle:{width:2.6,color:c.tag},itemStyle:{color:c.tag,borderColor:c.panel,borderWidth:2},
+        areaStyle:{color:new echarts.graphic.LinearGradient(0,0,0,1,
+          [{offset:0,color:c.tag+'55'},{offset:1,color:c.tag+'05'}])},
+        markLine:marcas.length?{symbol:'none',data:marcas,silent:true}:undefined}]};
+  };
+}
+function optPesoLotes(){
+  const meta=Number(S.config.metaPeso||540);
+  const lotes=S.lotes.filter(l=>pesagensLote(l.id).length||l.pesoEntrada);
+  return c=>{
+    const paleta=[c.tag,c.info,c.ok,c.warn,c.crit];
+    const series=[];
+    lotes.forEach((l,i)=>{
+      const cor=paleta[i%paleta.length];
+      const pts=[];
+      if(l.dataEntrada&&l.pesoEntrada)pts.push([l.dataEntrada,Number(l.pesoEntrada)]);
+      pesagensLote(l.id).forEach(p=>pts.push([p.data,Number(p.pesoMedio)]));
+      series.push({name:l.nome,type:'line',smooth:.2,symbolSize:6,data:pts,
+        lineStyle:{width:2.4,color:cor},itemStyle:{color:cor}});
+      const g=gmd(l),pk=lotePeso(l);
+      if(g&&g>0&&pk<meta){
+        const d=Math.ceil((meta-pk)/g);
+        series.push({name:l.nome,type:'line',data:[[loteData(l),pk],[maisDias(hoje(),d),meta]],
+          lineStyle:{width:1.6,type:'dashed',color:cor,opacity:.75},itemStyle:{color:cor},
+          symbol:'circle',symbolSize:5,tooltip:{show:false},legendHoverLink:false,silent:true});
+      }
+    });
+    return{...eixoBase(c),
+      legend:{...eixoBase(c).legend,data:lotes.map(l=>l.nome)},
+      xAxis:{type:'time',axisLine:{lineStyle:{color:c.line2}},axisTick:{show:false},
+        axisLabel:{fontSize:11,color:c.ink3,formatter:'{dd}/{MM}/{yy}'}},
+      yAxis:{type:'value',scale:true,splitLine:{lineStyle:{color:c.line}},
+        axisLabel:{fontSize:11,color:c.ink3,formatter:v=>v+' kg'}},
+      tooltip:{...eixoBase(c).tooltip,valueFormatter:v=>INT(v)+' kg'},
+      series:[...series,{name:'meta',type:'line',data:[],markLine:{symbol:'none',silent:true,
+        data:[{yAxis:meta,lineStyle:{color:c.ink3,type:'dotted'},
+          label:{formatter:'meta '+INT(meta)+' kg',color:c.ink3,fontSize:11}}]}}]};
+  };
+}
+function serieMensal(){
+  const m={};
+  const soma2=(data,v,chave)=>{if(!data)return;const k=String(data).slice(0,7);
+    m[k]=m[k]||{nut:0,san:0,out:0};m[k][chave]+=Number(v||0)};
+  S.nutricao.forEach(x=>soma2(x.data,x.custo,'nut'));
+  S.sanidade.forEach(x=>soma2(x.data,x.custo,'san'));
+  S.despesas.forEach(x=>soma2(x.data,x.valor,'out'));
+  return Object.keys(m).sort().map(k=>({k,...m[k]}));
+}
+function optCustosMes(){
+  const ser=serieMensal();
+  return c=>({...eixoBase(c),
+    legend:{...eixoBase(c).legend,data:['Nutrição','Sanidade','Outras']},
+    xAxis:{type:'category',data:ser.map(x=>mesBR(x.k+'-01')),axisLine:{lineStyle:{color:c.line2}},
+      axisTick:{show:false},axisLabel:{fontSize:11,color:c.ink3}},
+    yAxis:{type:'value',splitLine:{lineStyle:{color:c.line}},
+      axisLabel:{fontSize:11,color:c.ink3,formatter:v=>'R$ '+(v>=1000?(v/1000)+'k':v)}},
+    tooltip:{...eixoBase(c).tooltip,valueFormatter:v=>BRL0(v)},
+    series:[
+      {name:'Nutrição',type:'bar',stack:'t',data:ser.map(x=>x.nut),itemStyle:{color:c.tag,borderRadius:[0,0,0,0]}},
+      {name:'Sanidade',type:'bar',stack:'t',data:ser.map(x=>x.san),itemStyle:{color:c.info}},
+      {name:'Outras',type:'bar',stack:'t',data:ser.map(x=>x.out),itemStyle:{color:c.ok,borderRadius:[3,3,0,0]}}
+    ]});
+}
+function optInsumos(rows){
+  const pt=consumoPorTipo(rows);
+  return c=>({...eixoBase(c),
+    tooltip:{trigger:'item',backgroundColor:c.panel,borderColor:c.line2,borderWidth:1,
+      textStyle:{color:c.ink,fontSize:12.5},valueFormatter:v=>BRL0(v)},
+    legend:{...eixoBase(c).legend,top:'auto',bottom:0},
+    series:[{type:'pie',radius:['52%','78%'],center:['50%','44%'],avoidLabelOverlap:true,
+      itemStyle:{borderColor:c.panel,borderWidth:2},
+      label:{show:false},
+      color:[c.tag,c.info,c.ok,c.warn,c.crit,c.ink3],
+      data:pt.map(([k,o])=>({name:k+' · '+INT(o.kg)+' kg',value:Math.round(o.custo)}))}]});
+}
+function optGMD(){
+  const dados=S.lotes.map(l=>({n:l.nome,g:gmd(l)})).filter(x=>x.g!=null);
+  return c=>({...eixoBase(c),legend:{show:false},
+    grid:{left:8,right:40,top:14,bottom:4,containLabel:true},
+    xAxis:{type:'value',splitLine:{lineStyle:{color:c.line}},axisLabel:{fontSize:11,color:c.ink3}},
+    yAxis:{type:'category',data:dados.map(d=>d.n),axisLine:{lineStyle:{color:c.line2}},
+      axisTick:{show:false},axisLabel:{fontSize:11.5,color:c.ink2}},
+    tooltip:{...eixoBase(c).tooltip,valueFormatter:v=>NUM(v,3)+' kg/dia'},
+    series:[{type:'bar',data:dados.map(d=>({value:Number(d.g.toFixed(3)),
+      itemStyle:{color:d.g>=.6?c.ok:d.g>=.35?c.warn:c.crit,borderRadius:[0,4,4,0]}})),
+      barWidth:'52%',label:{show:true,position:'right',color:c.ink2,fontSize:11.5,
+        formatter:p=>NUM(p.value,3)},
+      markLine:{symbol:'none',silent:true,data:[{xAxis:.6,lineStyle:{color:c.ink3,type:'dotted'},
+        label:{formatter:'0,600',color:c.ink3,fontSize:11}}]}}]});
+}
+
+/* ===================== IA: lançar por frase ===================== */
+const DICA=['Pesei o lote 2 hoje, média de 512 quilos',
+  'Comprei 30 sacos de proteinado, 1200 kg por 5.880 reais para o lote 2',
+  'Vacinei o lote 1 contra aftose hoje, 640 reais, próxima dose em 6 meses',
+  'Arroba hoje a 324 reais na minha praça',
+  'Paguei 2.400 de diária de vaqueiro'];
+let pendentes=[], ocupadoIA=false;
+function contexto(){
+  return 'Hoje é '+hoje()+'. Lotes: '+(S.lotes.map(l=>l.id+'='+l.nome).join('; ')||'nenhum')+
+    '. Animais: '+(S.animais.map(a=>a.id+'='+a.brinco).join('; ')||'nenhum')+'.';
+}
+async function interpretar(frase){
+  if(!IA||ocupadoIA||!frase.trim())return;
+  ocupadoIA=true;pendentes=[];desenhaPrev('pensando');
+  const esquema=`Converta a fala de um pecuarista brasileiro em lançamentos.
+`+contexto()+`
+Responda SÓ um JSON {"acoes":[...]} . Cada ação tem "tipo" e os campos:
+- pesagens: {data,loteId?,animalId?,pesoMedio,qtd?,obs?}
+- nutricao: {data,loteId?,tipo:"Ração|Sal mineral|Proteinado|Silagem|Núcleo|Caroço de algodão|Outro",qtd(kg),custo?,obs?}
+- sanidade: {data,loteId?,tipo:"Vacina|Vermífugo|Carrapaticida|Antibiótico|Vitamina|Mosquicida|Outro",produto,dose?,custo?,proxima?,obs?}
+- despesas: {data,categoria:"Mão de obra|Combustível|Pasto|Maquinário|Frete|Impostos e taxas|Arrendamento|Energia|Compra de animais|Outro",descricao,valor,loteId?}
+- vendas: {data,descricao,cabecas?,arrobas?,preco?,valor?,comprador?}
+- cotacoes: {data,valor,praca?}
+- lotes: {nome,categoria,qtd,pasto?,dataEntrada?,pesoEntrada?}
+- animais: {brinco,nome?,sexo,categoria,loteId?,nascimento?,raca?,mae?,pesoAtual?}
+- reproducao: {data,matrizId,tipo:"Cobertura|IA|Diagnóstico de gestação|Parição|Desmame|Aborto",touro?,resultado?,bezerro?,sexoBezerro?,peso?}
+- leiloes: {data,nome,cidade?,local?,categoria?}
+Datas em AAAA-MM-DD; "hoje" é a data acima. Valores em número puro. Só use loteId/animalId/matrizId da lista; se não achar, deixe fora.
+Se não der para entender, responda {"acoes":[],"erro":"motivo curto"}.
+Fala: "`+frase.replace(/"/g,"'")+`"`;
+  try{
+    const r=await IA.json(esquema,{modelTier:'default'});
+    const acoes=(r&&Array.isArray(r.acoes))?r.acoes:[];
+    if(!acoes.length){ocupadoIA=false;desenhaPrev('vazio',r&&r.erro);return}
+    pendentes=acoes.filter(a=>FORMS[a.tipo]).map(a=>{
+      const o={id:uid()};FORMS[a.tipo].f.forEach(f=>{
+        let v=a[f.k];if(v===undefined||v===null)v=(f.t==='number'?null:'');
+        o[f.k]=f.t==='number'?(v===''?null:Number(v)):String(v);});
+      if(!o.data&&FORMS[a.tipo].f.some(f=>f.k==='data'))o.data=hoje();
+      return{tipo:a.tipo,obj:o};
+    });
+    ocupadoIA=false;desenhaPrev('ok');
+  }catch(e){ocupadoIA=false;desenhaPrev('erro',e&&e.message)}
+}
+function desenhaPrev(estado,msg){
+  const box=document.getElementById('prev');if(!box)return;
+  box.textContent='';
+  if(estado==='pensando'){
+    const p=el('div','pensando');p.append(el('i'),el('i'),el('i'),el('span',null,'Entendendo o que você falou…'));
+    box.append(p);return;
+  }
+  if(estado==='vazio'){box.append(el('div','hint',msg?('Não entendi: '+msg):'Não consegui entender. Tente dizer o lote, o número e a data.'));return}
+  if(estado==='erro'){box.append(el('div','hint','A IA não respondeu agora. Use o botão Lançar para o formulário.'));return}
+  if(!pendentes.length)return;
+  pendentes.forEach((p,i)=>{
+    const def=FORMS[p.tipo],card=el('div','prevcard');
+    const corpo=el('div','corpo');
+    const t=el('div','tit');t.append(tag(def.t,'ok'),document.createTextNode(def.rot(p.obj)||''));
+    const det=el('div','det');
+    det.textContent=def.f.filter(f=>f.t!=='foto'&&p.obj[f.k]!=='' && p.obj[f.k]!=null)
+      .map(f=>{let v=p.obj[f.k];
+        if(f.t==='date')v=dBR(v);
+        if(f.t==='lote')v=nomeLote(v);
+        if(f.t==='animal')v=nomeAnimal(v);
+        return f.l.replace(/ \(.*\)/,'')+': '+v}).join(' · ');
+    corpo.append(t,det);card.append(corpo);
+    const acs=el('div','tools');
+    acs.append(btn('Ajustar',()=>{const o=p.obj;pendentes.splice(i,1);desenhaPrev('ok');
+      abrir(p.tipo);setTimeout(()=>{def.f.forEach(f=>{const c=document.getElementById('f_'+f.k);
+        if(c&&o[f.k]!=null&&o[f.k]!=='')c.value=o[f.k]})},60)},'quiet'));
+    acs.append(btn('Salvar',()=>{gravar(p.tipo,p.obj,def.rot(p.obj));
+      pendentes.splice(i,1);setTimeout(()=>desenhaPrev('ok'),30)},'primary'));
+    card.append(acs);box.append(card);
+  });
+  if(pendentes.length>1){
+    const todos=el('div','tools');
+    todos.append(btn('Salvar os '+pendentes.length+' lançamentos',()=>{
+      const lista=[...pendentes];pendentes=[];
+      lista.forEach(p=>gravar(p.tipo,p.obj,null));
+      toast('Salvos '+lista.length+' lançamentos.');render();},'primary'));
+    box.append(todos);
+  }
+}
+function barraComando(){
+  const c=el('div','cmd');
+  const ia=el('div','ia');ia.append(ico('ia'));c.append(ia);
+  const campo=el('div','campo');
+  const ta=el('textarea');ta.id='cmdTxt';ta.rows=1;
+  ta.placeholder=IA?'Escreva ou fale o que aconteceu hoje: “pesei o lote 2, média 512 quilos”':
+    'Lançamento rápido — escolha o tipo no botão ao lado';
+  ta.addEventListener('input',()=>{ta.style.height='auto';ta.style.height=Math.min(110,ta.scrollHeight)+'px'});
+  ta.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();enviarCmd()}});
+  campo.append(ta);
+  const sugs=el('div','sugs');
+  if(IA)DICA.slice(0,3).forEach(d=>{const b=el('button','sug',d);b.type='button';
+    b.onclick=()=>{ta.value=d;interpretar(d)};sugs.append(b)});
+  else{const b=el('button','sug','Abrir formulário de lançamento');b.type='button';b.onclick=lancar;sugs.append(b)}
+  if(IA&&limitesIA.images){const b=el('button','sug','Ler nota fiscal por foto');b.type='button';
+    b.onclick=lerNota;sugs.append(b)}
+  campo.append(sugs);
+  const prev=el('div','prev');prev.id='prev';campo.append(prev);
+  c.append(campo);
+  const lado=el('div','lado');
+  if(IA&&limitesIA.images){
+    const n=el('button','mic');n.type='button';n.title='Ler nota fiscal por foto';
+    n.setAttribute('aria-label','Ler nota fiscal por foto');n.append(ico('nota'));
+    n.onclick=lerNota;lado.append(n);
+  }
+  if(VOZ){
+    const m=el('button','mic');m.type='button';m.title='Falar';m.setAttribute('aria-label','Ditar o lançamento');
+    m.append(ico('mic'));
+    m.onclick=()=>{
+      if(m.dataset.on==='1'){VOZ.stop();m.dataset.on='';return}
+      m.dataset.on='1';
+      let base=ta.value?ta.value+' ':'';
+      VOZ.onPartial(({text})=>{ta.value=base+text});
+      VOZ.onFinal(({text})=>{base=base+text+' ';ta.value=base});
+      VOZ.onState(({state})=>{if(state!=='listening'){m.dataset.on='';if(ta.value.trim())interpretar(ta.value)}});
+      VOZ.start().catch(()=>{m.dataset.on='';toast('Não consegui ligar o microfone neste aparelho.')});
+    };
+    lado.append(m);
+  }
+  const env=el('button','btn primary enviar');env.type='button';env.title='Interpretar';
+  env.setAttribute('aria-label','Enviar para a IA');env.append(ico('enviar'));
+  env.onclick=enviarCmd;
+  if(!IA){env.onclick=lancar;env.title='Lançar';env.setAttribute('aria-label','Lançar')}
+  lado.append(env);c.append(lado);
+  return c;
+}
+function enviarCmd(){
+  const ta=document.getElementById('cmdTxt');if(!ta)return;
+  if(!IA){lancar();return}
+  interpretar(ta.value);
+}
+
+/* ===================== nota fiscal por foto ===================== */
+function pedirFoto(aoEscolher){
+  const i=document.createElement('input');i.type='file';i.accept='image/*';
+  i.addEventListener('change',()=>{const f=i.files&&i.files[0];if(f)aoEscolher(f)});
+  i.click();
+}
+async function lerNota(){
+  if(!IA){toast('Guarde a sua chave da IA em Ajustes para ler notas.');return}
+  if(!limitesIA.images){toast('Este aparelho não aceita enviar imagem para a IA.');return}
+  pedirFoto(async file=>{
+    rota='painel';location.hash='painel';pendentes=[];render();
+    desenhaPrev('pensando');ocupadoIA=true;
+    let notaId=null;
+    try{
+      const peq=await reduzir(file,1600);
+      if(ARQ){try{const r=await ARQ.upload(peq);notaId=r&&r.id}catch(e){}}
+      const r=await IA.json('Esta é a foto de uma nota fiscal, cupom ou recibo de uma fazenda de gado no Brasil. '+
+        'Leia e devolva SÓ este JSON: {"fornecedor":"","data":"AAAA-MM-DD","itens":[{"descricao":"","classe":"nutricao|sanidade|despesa",'+
+        '"insumo":"Ração|Sal mineral|Proteinado|Silagem|Núcleo|Caroço de algodão|Outro","tipoSanidade":"Vacina|Vermífugo|Carrapaticida|Antibiótico|Vitamina|Mosquicida|Outro",'+
+        '"categoria":"Mão de obra|Combustível|Pasto|Maquinário|Frete|Impostos e taxas|Arrendamento|Energia|Compra de animais|Outro",'+
+        '"qtdKg":number,"valor":number}]}. '+
+        'classe nutricao para ração, sal, proteinado, silagem e núcleo; sanidade para vacina e remédio; despesa para o resto. '+
+        'qtdKg é o peso total em quilos do item (20 sacos de 30 kg = 600). valor é o total em reais do item, só número. '+
+        'Se a data não aparecer, use '+hoje()+'. Se não for uma nota, responda {"itens":[]}.',
+        {images:[peq],modelTier:'default'});
+      const itens=(r&&Array.isArray(r.itens))?r.itens:[];
+      if(!itens.length){ocupadoIA=false;desenhaPrev('vazio','não consegui ler os itens dessa foto');return}
+      const data=(r.data&&/^\d{4}-\d{2}-\d{2}$/.test(r.data))?r.data:hoje();
+      const forn=String(r.fornecedor||'').slice(0,60);
+      pendentes=itens.map(it=>{
+        const classe=it.classe==='nutricao'?'nutricao':it.classe==='sanidade'?'sanidade':'despesas';
+        const o={id:uid(),data,nota:notaId||''};
+        if(classe==='nutricao'){o.loteId='';o.tipo=it.insumo||'Outro';o.qtd=Number(it.qtdKg||0)||null;
+          o.custo=Number(it.valor||0)||null;o.obs=[it.descricao,forn].filter(Boolean).join(' · ')}
+        else if(classe==='sanidade'){o.loteId='';o.tipo=it.tipoSanidade||'Outro';o.produto=it.descricao||'Produto';
+          o.dose='';o.custo=Number(it.valor||0)||null;o.proxima='';o.obs=forn}
+        else{o.categoria=it.categoria||'Outro';o.descricao=[it.descricao,forn].filter(Boolean).join(' · ')||'Compra';
+          o.valor=Number(it.valor||0)||null;o.loteId=''}
+        return{tipo:classe,obj:o};
+      });
+      ocupadoIA=false;desenhaPrev('ok');
+      toast('Li '+pendentes.length+' item(ns) da nota. Confira o lote e salve.');
+    }catch(e){ocupadoIA=false;desenhaPrev('erro',e&&e.message)}
+  });
+}
+
+/* ===================== consultor ===================== */
+let conversa=[];
+function resumoFazenda(){
+  const cpa=custoPorArroba(),cot=cotacao();
+  const L=S.lotes.map(l=>l.nome+': '+l.qtd+' cabeças, '+INT(lotePeso(l))+' kg ('+NUM(kgToAt(lotePeso(l)),2)+
+    ' @/cab), entrada '+INT(l.pesoEntrada||0)+' kg em '+(l.dataEntrada||'?')+', GMD '+(gmd(l)!=null?NUM(gmd(l),3):'sem medida')).join(' | ');
+  return ['Fazenda: '+(S.config.fazenda||'sem nome')+'. Rendimento de carcaça '+S.config.rendimento+
+    '%, meta de abate '+S.config.metaPeso+' kg, preço-alvo '+BRL(S.config.precoDesejado||0)+'.',
+    'Rebanho: '+cabecas()+' cabeças em '+S.lotes.length+' lotes, '+NUM(arrobasTotal(),0)+' arrobas no total.',
+    'Lotes: '+(L||'nenhum'),
+    'Custos do ciclo: nutrição '+BRL0(custoNutricao())+', sanidade '+BRL0(custoSanidade())+
+      ', outras '+BRL0(custoOutros())+'. Arrobas produzidas '+NUM(arrobasProduzidas(),1)+
+      '. Custo por arroba produzida '+(cpa!=null?BRL(cpa):'sem dado')+'.',
+    'Mercado: última cotação lançada '+(cot?BRL(cot):'nenhuma')+'. Vendas no ciclo '+BRL0(receita())+'.',
+    'Sanidade vencendo: '+(alertasSanidade().map(a=>a.produto+' em '+a.d+' dias').join('; ')||'nada'),
+    'Leilões: '+(proximosLeiloes().map(l=>l.nome+' em '+l.d+' dias').join('; ')||'nenhum')].join('\n');
+}
+const PERGUNTAS=['Vale a pena vender agora ou segurar mais 60 dias?',
+  'Meu custo por arroba está alto para a região?',
+  'Como melhorar o ganho de peso sem estourar o custo?',
+  'Qual lote devo vender primeiro e por quê?'];
+async function perguntar(texto,buscar){
+  if(!IA||!texto.trim()||ocupadoIA)return;
+  conversa.push({eu:true,txt:texto});
+  const resp={eu:false,txt:'',fontes:[]};conversa.push(resp);
+  ocupadoIA=true;render();
+  const instr='Você é um consultor de pecuária de corte no Brasil, direto e prático, falando com o próprio produtor. '+
+    'Use os números da fazenda abaixo, cite-os, e dê no máximo 5 recomendações curtas em português do Brasil. '+
+    'Nada de enrolação, sem markdown pesado, sem títulos longos. Se faltar dado, diga qual lançar.\n\n'+
+    'DADOS DA FAZENDA\n'+resumoFazenda()+'\n\nPERGUNTA: '+texto;
+  try{
+    const r=await IA(instr,{modelTier:'default',webSearch:!!buscar,
+      onText:({text})=>{resp.txt=text;const n=document.getElementById('ultimaMsg');if(n)n.textContent=text}});
+    resp.txt=r.text||resp.txt;resp.fontes=(r.sources||[]).filter(f=>/^https:\/\//.test(f.url||''));
+  }catch(e){resp.txt='Não consegui responder agora ('+((e&&e.code)||'erro')+'). Tente de novo em instantes.'}
+  ocupadoIA=false;render();
+}
+function telaConsultor(v){
+  if(!IA){
+    v.append(vazio('Consultor desligado','Para usar o consultor, a leitura de nota e o lançamento por voz com IA, guarde a sua chave da Anthropic em Ajustes.',
+        btn('Abrir Ajustes',()=>{location.hash='ajustes'},'primary')));
+    return;
+  }
+  const c=caixa('Consultor da fazenda','lê seus números e responde');
+  const chat=el('div','chat');
+  if(!conversa.length){
+    chat.append(vazio('Pergunte o que quiser sobre o seu rebanho',
+      'Ele enxerga seus lotes, pesos, custos, cotações e a agenda. Toque numa pergunta para começar.'));
+  }
+  conversa.forEach((m,i)=>{
+    const d=el('div','msg '+(m.eu?'eu':'ele'));
+    d.textContent=m.txt||'';
+    if(!m.eu&&i===conversa.length-1){d.id='ultimaMsg';
+      if(!m.txt&&ocupadoIA){d.textContent='';const p=el('div','pensando');
+        p.append(el('i'),el('i'),el('i'),el('span',null,'pensando'));d.append(p)}}
+    if(m.fontes&&m.fontes.length){
+      const f=el('div','fontes');
+      m.fontes.slice(0,4).forEach(x=>{const a=el('a',null,x.title||x.url);a.href=x.url;a.target='_blank';
+        a.rel='noopener noreferrer';f.append(a)});
+      d.append(f);
+    }
+    chat.append(d);
+  });
+  c.append(chat);
+  const sugs=el('div','sugs');sugs.style.marginTop='10px';
+  PERGUNTAS.forEach(q=>{const b=el('button','sug',q);b.type='button';b.disabled=ocupadoIA;
+    b.onclick=()=>perguntar(q);sugs.append(b)});
+  c.append(sugs);
+  const ask=el('div','ask');
+  const ta=el('textarea');ta.id='askTxt';ta.rows=1;ta.placeholder='Pergunte ao consultor…';
+  ta.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();
+    const t=ta.value;ta.value='';perguntar(t)}});
+  ask.append(ta);
+  if(VOZ){
+    const m=el('button','mic');m.type='button';m.setAttribute('aria-label','Falar a pergunta');m.append(ico('mic'));
+    m.onclick=()=>{if(m.dataset.on==='1'){VOZ.stop();m.dataset.on='';return}
+      m.dataset.on='1';let base=ta.value?ta.value+' ':'';
+      VOZ.onPartial(({text})=>{ta.value=base+text});
+      VOZ.onFinal(({text})=>{base=base+text+' ';ta.value=base});
+      VOZ.onState(({state})=>{if(state!=='listening')m.dataset.on=''});
+      VOZ.start().catch(()=>{m.dataset.on=''})};
+    ask.append(m);
+  }
+  const b=btn('Perguntar',()=>{const t=ta.value;ta.value='';perguntar(t)},'primary');
+  b.disabled=ocupadoIA;ask.append(b);
+  c.append(ask);
+  c.append(el('p','hint','As respostas são de uma IA a partir dos seus lançamentos: confira antes de decidir. Nada aqui substitui o seu veterinário ou agrônomo.'));
+  v.append(c);
+}
+
+/* ===================== cotação pela web ===================== */
+async function buscarCotacao(){
+  if(!IA)return;
+  if(!limitesIA.webSearch){toast('A busca na web não está liberada nesta conta.');return}
+  toast('Procurando a cotação do boi gordo…');
+  try{
+    const r=await IA.json('Busque na web o valor mais recente do indicador do boi gordo B3/Cepea '+
+      '(em reais por arroba) e responda só este JSON: '+
+      '{"valor":number,"data":"AAAA-MM-DD","praca":"texto curto com a fonte","url":"https://..."}. '+
+      'Se não achar valor confiável, responda {"valor":null}.',{webSearch:true,modelTier:'default'});
+    if(!r||!r.valor){toast('Não achei um valor confiável agora. Lance na mão.');return}
+    abrir('cotacoes');
+    setTimeout(()=>{
+      const d=document.getElementById('f_data'),v=document.getElementById('f_valor'),p=document.getElementById('f_praca');
+      if(v)v.value=Number(r.valor);
+      if(d&&/^\d{4}-\d{2}-\d{2}$/.test(String(r.data||'')))d.value=r.data;
+      if(p)p.value=String(r.praca||'Busca na web');
+      toast('Confira o valor encontrado antes de salvar.');
+    },80);
+  }catch(e){toast('A busca não respondeu agora.')}
+}
+
+/* ===================== exportar ===================== */
+function csv(linhas){
+  return linhas.map(l=>l.map(c=>{
+    const t=(c==null?'':String(c));
+    return /[";\n]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t}).join(';')).join('\n');
+}
+async function exportar(nome,linhas){
+  const texto='\ufeff'+csv(linhas);
+  if(BAIXAR){
+    try{await BAIXAR.save({filename:nome,data:texto});toast('Arquivo salvo: '+nome);return}catch(e){}
+  }
+  try{await navigator.clipboard.writeText(texto);toast('Planilha copiada. Cole no Excel ou no Sheets.')}
+  catch(e){toast('Não consegui exportar neste aparelho.')}
+}
+function exportarTela(){
+  const mapa={
+    rebanho:()=>[['Lote','Categoria','Pasto','Cabeças','Entrada','Peso entrada','Peso atual','@/cabeça','@ do lote','GMD'],
+      ...S.lotes.map(l=>[l.nome,l.categoria,l.pasto,l.qtd,l.dataEntrada,l.pesoEntrada,lotePeso(l),
+        NUM(kgToAt(lotePeso(l)),2),NUM(kgToAt(lotePeso(l))*Number(l.qtd||0),1),gmd(l)!=null?NUM(gmd(l),3):''])],
+    animais:()=>[['Brinco','Nome','Sexo','Categoria','Lote','Nascimento','Raça','Mãe','Peso','Situação'],
+      ...S.animais.map(a=>[a.brinco,a.nome,a.sexo,a.categoria,nomeLote(a.loteId),a.nascimento,a.raca,a.mae,animalPeso(a),a.status])],
+    pesagens:()=>[['Data','Lote ou animal','Cabeças','Peso médio'],
+      ...S.pesagens.map(p=>[p.data,p.animalId?nomeAnimal(p.animalId):nomeLote(p.loteId),p.animalId?1:p.qtd,p.pesoMedio])],
+    nutricao:()=>[['Data','Lote','Insumo','kg','Custo'],
+      ...S.nutricao.map(n=>[n.data,nomeLote(n.loteId),n.tipo,n.qtd,n.custo])],
+    sanidade:()=>[['Data','Lote','Tipo','Produto','Dose','Custo','Próxima dose'],
+      ...S.sanidade.map(x=>[x.data,nomeLote(x.loteId),x.tipo,x.produto,x.dose,x.custo,x.proxima])],
+    reproducao:()=>[['Data','Matriz','Evento','Touro ou sêmen','Resultado','Bezerro','Peso'],
+      ...S.reproducao.map(r=>[r.data,nomeAnimal(r.matrizId),r.tipo,r.touro,r.resultado,r.bezerro,r.peso])],
+    custos:()=>[['Data','Categoria','Descrição','Lote','Valor'],
+      ...S.despesas.map(d=>[d.data,d.categoria,d.descricao,nomeLote(d.loteId),d.valor])],
+    mercado:()=>[['Data','Praça','R$ por arroba'],...S.cotacoes.map(c=>[c.data,c.praca,c.valor])],
+    leiloes:()=>[['Data','Leilão','Categoria','Cidade','Local'],
+      ...S.leiloes.map(l=>[l.data,l.nome,l.categoria,l.cidade,l.local])]
+  };
+  const f=mapa[rota];if(!f){toast('Esta tela não tem planilha para exportar.');return}
+  exportar('curral-'+rota+'-'+hoje()+'.csv',f());
+}
+
+/* ===================== navegação ===================== */
+const TELAS=[
+  ['painel','Painel',()=>null],
+  ['consultor','Consultor',()=>null],
+  ['rebanho','Rebanho',()=>S.lotes.length],
+  ['animais','Animais',()=>S.animais.length],
+  ['pesagens','Pesagens',()=>S.pesagens.length],
+  ['nutricao','Nutrição',()=>S.nutricao.length],
+  ['sanidade','Sanidade',()=>alertasSanidade().filter(a=>a.d<0).length||null],
+  ['reproducao','Reprodução',()=>matrizes().length],
+  ['custos','Custos',()=>null],
+  ['mercado','Mercado',()=>null],
+  ['leiloes','Leilões',()=>proximosLeiloes().length||null],
+  ['ajustes','Ajustes',()=>null]
+];
+function navegacao(){
+  const n=$('#nav');n.textContent='';
+  TELAS.forEach(([k,l,cnt])=>{
+    const b=el('button');b.type='button';
+    b.append(ico(k),el('span',null,l));
+    const c=cnt();if(c)b.append(el('span','cnt',INT(c)));
+    if(k===rota)b.setAttribute('aria-current','page');
+    b.onclick=()=>{rota=k;ui.busca='';location.hash=k;salvaUi();render()};
+    n.append(b);
+  });
+}
+function topo(titulo,sub,opc){
+  const t=$('#topbar');t.textContent='';
+  const a=el('div');a.append(el('h2',null,titulo));if(sub)a.append(el('p',null,sub));
+  const tools=el('div','tools');
+  if(opc&&opc.busca){
+    const s=el('div','search');s.append(ico('busca'));
+    const i=el('input');i.type='search';i.id='busca';i.placeholder=opc.busca;i.value=ui.busca;
+    i.addEventListener('input',()=>{ui.busca=i.value;redesenha()});
+    s.append(i);tools.append(s);
+  }
+  if(opc&&opc.periodo){
+    const g=el('div','seg');g.setAttribute('role','group');g.setAttribute('aria-label','Período');
+    Object.entries(PERIODOS).forEach(([k,l])=>{
+      const b=el('button',null,l);b.type='button';b.setAttribute('aria-pressed',String(ui.periodo===k));
+      b.onclick=()=>{ui.periodo=k;salvaUi();render()};g.append(b);
+    });
+    tools.append(g);
+  }
+  ((opc&&opc.acoes)||[]).forEach(b=>tools.append(b));
+  t.append(a,tools);
+}
+function redesenha(){
+  const foco=document.activeElement&&document.activeElement.id;
+  const pos=(foco==='busca')?document.activeElement.selectionStart:null;
+  const v=$('#view');v.textContent='';(TELAFN[rota]||telaPainel)(v);
+  if(foco==='busca'){const i=$('#busca');if(i){i.focus();try{i.setSelectionRange(pos,pos)}catch(e){}}}
+}
+
+/* ===================== telas ===================== */
+function telaPainel(v){
+  v.append(barraComando());
+  const at=arrobasTotal(),cot=cotacao(),cpa=custoPorArroba(),co=cotObj();
+  const gm=S.lotes.map(gmd).filter(x=>x!=null);
+  const gmMedio=gm.length?gm.reduce((a,b)=>a+b,0)/gm.length:null;
+  const margem=(cot&&cpa!=null)?cot-cpa:null;
+  v.append(stats([
+    stat('Cabeças',INT(cabecas()),S.lotes.length+' lote(s) no pasto'),
+    stat('Peso médio',cabecas()?INT(pesoTotal()/cabecas())+' kg':'—','rendimento de carcaça '+NUM(S.config.rendimento,0)+'%'),
+    stat('Arrobas por cabeça',cabecas()?NUM(at/cabecas(),2):'—',NUM(at,0)+' @ no rebanho'),
+    stat('GMD médio',gmMedio!=null?NUM(gmMedio,3)+' kg/dia':'—','ganho diário por cabeça',
+      gmMedio==null?'':(gmMedio>=.6?'ok':gmMedio>=.35?'warn':'crit')),
+    stat('Arroba hoje',cot?BRL(cot):'—',co?(dBR(co.data)+' · '+(co.praca||'sua praça')):'lance a cotação'),
+    stat('Valor do rebanho',BRL0(at*cot),'a preço de hoje'),
+    stat('Custo por @ produzida',cpa!=null?BRL(cpa):'—',
+      margem!=null?('margem de '+BRL(margem)+' por @'):'precisa de pesagem e custo',
+      margem==null?'':(margem>60?'ok':margem>0?'warn':'crit')),
+    stat('Resultado do ciclo',BRL0(receita()-custoTotal()),
+      'vendas '+BRL0(receita())+' · custos '+BRL0(custoTotal()),receita()-custoTotal()>=0?'ok':'crit')
+  ]));
+  const alvo=Number(S.config.precoDesejado||0);
+  if(cot&&alvo&&cot>=alvo){
+    const n=el('div','note alert');n.append(ico('aviso'));
+    const prontosAgora=prontos().filter(p=>p.prev===0);
+    n.append(el('span',null,'A arroba bateu seu preço-alvo de '+BRL(alvo)+'. '+
+      (prontosAgora.length?(prontosAgora.length+' lote(s) no ponto de venda: '+prontosAgora.map(p=>p.l.nome).join(', ')+'.')
+        :'Veja o simulador em Mercado antes de fechar.')));
+    const a=el('div','tools');a.append(btn('Abrir simulador',()=>{rota='mercado';location.hash='mercado';render()},'primary'));
+    n.append(a);v.append(n);
+  }
+  const g=el('div','cols');
+
+  const c1=caixa('Quando cada lote bate a meta','meta de '+INT(S.config.metaPeso)+' kg');
+  const pr=prontos();
+  if(!pr.length)c1.append(vazio('Sem lote cadastrado','O lote agrupa as cabeças no pasto e é por ele que entram pesagem, trato e sanidade.',
+    btn('Cadastrar lote',()=>abrir('lotes'),'primary','mais')));
+  pr.forEach(p=>{
+    let val;
+    if(p.prev===0)val=chip('no ponto','ok');
+    else if(p.prev==null)val=chip('falta pesagem','plain');
+    else val=document.createTextNode(p.prev+' dias · '+dBR(p.data));
+    c1.append(linha(p.l.nome,p.prev===0?'ok':'',INT(p.peso)+' kg',val));
+  });
+  if(pr.length)c1.append(el('p','hint','Projeção pelo último GMD medido. Com duas pesagens no lote o cálculo aparece.'));
+  g.append(c1);
+
+  const c2=caixa('Vence primeiro','próximos 45 dias');
+  const al=alertasSanidade(),pp=partosPrevistos().filter(p=>p.s.d<=45),lei=proximosLeiloes().slice(0,4);
+  if(!al.length&&!pp.length&&!lei.length)
+    c2.append(vazio('Agenda limpa','Nenhuma dose, parto ou leilão marcado para os próximos 45 dias.'));
+  al.slice(0,5).forEach(s=>c2.append(linha(s.produto,s.d<0?'crit':'warn',nomeLote(s.loteId),
+    chip(s.d<0?('atrasado '+(-s.d)+' d'):('em '+s.d+' d'),s.d<0?'crit':s.d<=10?'warn':''))));
+  pp.slice(0,4).forEach(p=>c2.append(linha(nomeAnimal(p.a.id),'info','parto previsto',
+    chip(p.s.d<0?('passou '+(-p.s.d)+' d'):('em '+p.s.d+' d'),p.s.d<0?'crit':p.s.d<=15?'warn':'info'))));
+  lei.forEach(l=>c2.append(linha('Leilão','plain',l.nome+(l.cidade?' · '+l.cidade:''),dBR(l.data)+' · '+l.d+' d')));
+  g.append(c2);
+
+  const c3=caixa('Cotação da arroba',S.cotacoes.length?(S.cotacoes.length+' lançamento(s)'):'sem lançamento');
+  if(S.cotacoes.length)c3.append(grafico(190,optCotacao()));
+  else c3.append(vazio('Sem cotação','Lance o preço da sua praça: a curva, a margem e o simulador passam a funcionar.',
+    btn('Lançar cotação',()=>abrir('cotacoes'),'primary','mais')));
+  c3.append(el('p','hint','As linhas tracejadas marcam o seu custo por arroba e o preço-alvo.'));
+  g.append(c3);
+
+  const c4=caixa('Custo mês a mês',BRL0(custoTotal())+' no ciclo');
+  if(serieMensal().length)c4.append(grafico(190,optCustosMes()));
+  else c4.append(vazio('Sem custo lançado','Lance ração, remédio e despesa para ver o gasto empilhado por mês.'));
+  c4.append(el('p','hint','Custo por cabeça no ciclo: '+(cabecas()?BRL(custoTotal()/cabecas()):'—')+
+    '. Por arroba produzida: '+(cpa!=null?BRL(cpa):'—')+'.'));
+  g.append(c4);
+  v.append(g);
+
+  if(S.lotes.length){
+    const c5=caixa('Evolução de peso e projeção até a meta','linha cheia é o medido, tracejada é a projeção pelo GMD');
+    c5.append(grafico(260,optPesoLotes()));
+    v.append(c5);
+  }
+}
+
+function telaRebanho(v){
+  const cot=cotacao();
+  const rows=filtra(S.lotes,[o=>o.nome,o=>o.pasto,o=>o.categoria])
+    .map(l=>({id:l.id,l,q:Number(l.qtd||0),p:lotePeso(l),g:gmd(l),a:kgToAt(lotePeso(l))}));
+  v.append(stats([
+    stat('Lotes',INT(S.lotes.length),''),
+    stat('Cabeças',INT(cabecas()),''),
+    stat('Arrobas no pasto',NUM(arrobasTotal(),0),cot?('a '+BRL(cot)+' a arroba'):'sem cotação lançada'),
+    stat('Valor a mercado',BRL0(arrobasTotal()*cot),'se vendesse tudo hoje')
+  ]));
+  v.append(tabela('rebanho',[
+    {l:'Lote',v:r=>r.l.nome,get:r=>tag(r.l.nome,r.g!=null&&r.g>=.6?'ok':'')},
+    {l:'Categoria',v:r=>r.l.categoria,get:r=>r.l.categoria},
+    {l:'Pasto',v:r=>r.l.pasto,get:r=>r.l.pasto},
+    {l:'Cabeças',r:1,v:r=>r.q,get:r=>INT(r.q)},
+    {l:'Entrada',v:r=>r.l.dataEntrada||'',get:r=>dBR(r.l.dataEntrada)},
+    {l:'Peso entrada',r:1,v:r=>Number(r.l.pesoEntrada||0),get:r=>r.l.pesoEntrada?INT(r.l.pesoEntrada)+' kg':'—'},
+    {l:'Peso atual',r:1,v:r=>r.p,get:r=>INT(r.p)+' kg'},
+    {l:'@ por cabeça',r:1,v:r=>r.a,get:r=>NUM(r.a,2)},
+    {l:'@ do lote',r:1,v:r=>r.a*r.q,get:r=>NUM(r.a*r.q,0)},
+    {l:'GMD',r:1,v:r=>r.g==null?-1:r.g,get:r=>r.g==null?'—':chip(NUM(r.g,3),r.g>=.6?'ok':r.g>=.35?'warn':'crit')},
+    {l:'Valor',r:1,v:r=>r.a*r.q*cot,get:r=>BRL0(r.a*r.q*cot)},
+    {l:'Pesado em',v:r=>loteData(r.l)||'',get:r=>dBR(loteData(r.l))},
+    {l:'',get:r=>acoesLinha('lotes',r.l.id,r.l.nome)}
+  ],rows,{
+    totais:{'Cabeças':rs=>INT(rs.reduce((s,r)=>s+r.q,0)),'@ do lote':rs=>NUM(rs.reduce((s,r)=>s+r.a*r.q,0),0),
+      'Valor':rs=>BRL0(rs.reduce((s,r)=>s+r.a*r.q*cot,0))},
+    vazio:vazio('Nenhum lote ainda','Comece pelo lote: é ele que agrupa as cabeças no pasto e recebe pesagem, trato e sanidade.',
+      btn('Cadastrar primeiro lote',()=>abrir('lotes'),'primary','mais'))
+  }));
+  v.append(el('p','hint','Arroba = 15 kg de carcaça. Peso vivo × rendimento ('+NUM(S.config.rendimento,0)+'%) ÷ 15. O rendimento se ajusta em Ajustes.'));
+}
+
+function telaAnimais(v){
+  const cot=cotacao();
+  const ativos=S.animais.filter(a=>a.status==='Ativo');
+  const pesos=ativos.map(animalPeso).filter(x=>x>0);
+  const idades=ativos.map(a=>idadeMeses(a.nascimento)).filter(x=>x!=null);
+  v.append(stats([
+    stat('Com brinco',INT(ativos.length),(S.animais.length-ativos.length)+' fora do rebanho'),
+    stat('Fêmeas',INT(ativos.filter(a=>a.sexo==='Fêmea').length),
+      INT(ativos.filter(a=>a.sexo==='Macho').length)+' machos'),
+    stat('Peso médio',pesos.length?INT(pesos.reduce((a,b)=>a+b,0)/pesos.length)+' kg':'—',
+      pesos.length?(NUM(kgToAt(pesos.reduce((a,b)=>a+b,0)/pesos.length),2)+' @ por cabeça'):''),
+    stat('Idade média',idades.length?INT(idades.reduce((a,b)=>a+b,0)/idades.length)+' meses':'—','')
+  ]));
+  const rows=filtra(S.animais,[o=>o.brinco,o=>o.nome,o=>o.raca,o=>o.mae,o=>nomeLote(o.loteId)]);
+  v.append(tabela('animais',[
+    {l:'Brinco',v:r=>r.brinco,get:r=>{
+      const d=el('div','cel-brinco');
+      const m=miniatura(r.foto,r.brinco,()=>{gravar('animais',{...r,foto:''},null);toast('Foto removida da ficha.')});
+      if(m)d.append(m);
+      d.append(tag(r.brinco,r.status==='Ativo'?'':'plain'));return d}},
+    {l:'Nome',v:r=>r.nome,get:r=>r.nome},
+    {l:'Sexo',v:r=>r.sexo,get:r=>r.sexo},
+    {l:'Categoria',v:r=>r.categoria,get:r=>r.categoria},
+    {l:'Lote',v:r=>nomeLote(r.loteId),get:r=>r.loteId?nomeLote(r.loteId):'—'},
+    {l:'Nascimento',v:r=>r.nascimento||'',get:r=>dBR(r.nascimento)},
+    {l:'Idade',r:1,v:r=>idadeMeses(r.nascimento)??-1,get:r=>{const m=idadeMeses(r.nascimento);return m==null?'—':m+' m'}},
+    {l:'Raça',v:r=>r.raca,get:r=>r.raca},
+    {l:'Mãe',v:r=>r.mae,get:r=>r.mae?tag(r.mae,'plain'):'—'},
+    {l:'Peso',r:1,v:r=>animalPeso(r),get:r=>{const p=animalPeso(r);return p?INT(p)+' kg':'—'}},
+    {l:'@',r:1,v:r=>kgToAt(animalPeso(r)),get:r=>{const p=animalPeso(r);return p?NUM(kgToAt(p),2):'—'}},
+    {l:'GMD',r:1,v:r=>animalGMD(r)??-1,get:r=>{const g=animalGMD(r);return g==null?'—':chip(NUM(g,3),g>=.6?'ok':g>=.35?'warn':'crit')}},
+    {l:'Valor',r:1,v:r=>kgToAt(animalPeso(r))*cot,get:r=>{const p=animalPeso(r);return(p&&cot)?BRL0(kgToAt(p)*cot):'—'}},
+    {l:'Pesado em',v:r=>animalData(r)||'',get:r=>dBR(animalData(r))},
+    {l:'Situação',v:r=>r.status,get:r=>chip(r.status||'Ativo',r.status==='Ativo'?'ok':r.status==='Morto'?'crit':'plain')},
+    {l:'',get:r=>acoesLinha('animais',r.id,r.brinco)}
+  ],rows,{
+    vazio:vazio('Nenhum animal com brinco','O brinco é opcional: dá para tocar tudo por lote. Cadastre individualmente as matrizes, o touro e quem você acompanha de perto.',
+      btn('Cadastrar animal',()=>abrir('animais'),'primary','mais'))
+  }));
+  const ind=S.pesagens.filter(p=>p.animalId);
+  if(ind.length){
+    const c=caixa('Pesagens individuais',ind.length+' registro(s)');
+    [...ind].sort((a,b)=>b.data.localeCompare(a.data)).slice(0,10).forEach(p=>
+      c.append(linha(nomeAnimal(p.animalId),'',dBR(p.data),
+        INT(p.pesoMedio)+' kg · '+NUM(kgToAt(Number(p.pesoMedio)),2)+' @')));
+    v.append(c);
+  }
+}
+
+function telaPesagens(v){
+  const rows=filtra(S.pesagens,[o=>nomeLote(o.loteId),o=>nomeAnimal(o.animalId),o=>o.obs]).map(p=>{
+    const serie=p.animalId?pesagensAnimal(p.animalId):pesagensLote(p.loteId);
+    const ant=serie.filter(x=>x.data<p.data).pop();
+    const dd=ant?dias(ant.data,p.data):null;
+    const dif=ant?Number(p.pesoMedio)-Number(ant.pesoMedio):null;
+    return {...p,dd,dif,g:(dd&&dd>0&&dif!=null)?dif/dd:null};
+  });
+  const gms=rows.map(r=>r.g).filter(x=>x!=null);
+  const ult=rows.length?[...rows].sort((a,b)=>b.data.localeCompare(a.data))[0]:null;
+  v.append(stats([
+    stat('Pesagens no período',INT(rows.length),PERIODOS[ui.periodo]),
+    stat('GMD médio',gms.length?NUM(gms.reduce((a,b)=>a+b,0)/gms.length,3)+' kg/dia':'—','entre pesagens seguidas'),
+    stat('Melhor ganho',gms.length?NUM(Math.max(...gms),3)+' kg/dia':'—',''),
+    stat('Última pesagem',ult?dBR(ult.data):'—',ult?(ult.animalId?nomeAnimal(ult.animalId):nomeLote(ult.loteId)):'')
+  ]));
+  if(S.lotes.some(l=>gmd(l)!=null)){
+    const cg=caixa('Ganho médio diário por lote','a linha pontilhada é 0,600 kg/dia');
+    cg.append(grafico(Math.max(150,S.lotes.length*46+40),optGMD()));
+    v.append(cg);
+  }
+  v.append(tabela('pesagens',[
+    {l:'Data',v:r=>r.data,get:r=>dBR(r.data)},
+    {l:'Lote ou animal',v:r=>r.animalId?nomeAnimal(r.animalId):nomeLote(r.loteId),
+      get:r=>r.animalId?tag(nomeAnimal(r.animalId),'info'):tag(nomeLote(r.loteId))},
+    {l:'Cabeças',r:1,v:r=>r.animalId?1:Number(r.qtd||0),get:r=>r.animalId?'1':INT(r.qtd)},
+    {l:'Peso médio',r:1,v:r=>Number(r.pesoMedio||0),get:r=>INT(r.pesoMedio)+' kg'},
+    {l:'@ por cabeça',r:1,v:r=>kgToAt(Number(r.pesoMedio||0)),get:r=>NUM(kgToAt(Number(r.pesoMedio)),2)},
+    {l:'Dias',r:1,v:r=>r.dd??-1,get:r=>r.dd},
+    {l:'Ganho',r:1,v:r=>r.dif??-9999,get:r=>r.dif!=null?((r.dif>0?'+':'')+INT(r.dif)+' kg'):'—'},
+    {l:'GMD',r:1,v:r=>r.g??-1,get:r=>r.g==null?'—':chip(NUM(r.g,3),r.g>=.6?'ok':r.g>=.35?'warn':'crit')},
+    {l:'Obs.',v:r=>r.obs,get:r=>r.obs},
+    {l:'',get:r=>acoesLinha('pesagens',r.id,dBR(r.data))}
+  ],rows,{
+    vazio:vazio('Nenhuma pesagem no período','A pesagem move tudo: peso, arroba, GMD e data de venda saem dela. Lance duas por lote para medir o ganho.',
+      btn('Lançar pesagem',()=>abrir('pesagens'),'primary','mais'))
+  }));
+}
+
+function telaNutricao(v){
+  const rows=filtra(S.nutricao,[o=>o.tipo,o=>nomeLote(o.loteId),o=>o.obs]);
+  const kg=soma(rows,'qtd'),custo=soma(rows,'custo');
+  const sal=rows.filter(n=>n.tipo==='Sal mineral').reduce((s,n)=>s+Number(n.qtd||0),0);
+  v.append(stats([
+    stat('Insumo no período',INT(kg)+' kg',rows.length+' lançamento(s) · '+PERIODOS[ui.periodo]),
+    stat('Custo de nutrição',BRL0(custo),cabecas()?(BRL(custo/cabecas())+' por cabeça'):''),
+    stat('Sal mineral',INT(sal)+' kg',cabecas()?(NUM(sal/cabecas(),1)+' kg por cabeça'):''),
+    stat('Custo médio do kg',kg?BRL(custo/kg):'—','média de todos os insumos')
+  ]));
+  const g=el('div','cols');
+  const c=caixa('Por insumo','custo no período');
+  const pt=consumoPorTipo(rows);
+  if(!pt.length)c.append(vazio('Sem consumo no período','Lance o trato, o sal e o volumoso para ver onde o custo está.'));
+  else c.append(grafico(230,optInsumos(rows)));
+  g.append(c);
+  const c2=caixa('Custo por lote','nutrição + sanidade + despesas do lote');
+  const pl=custosPorLote(),mxl=Math.max(...pl.map(x=>x.v),1);
+  if(!pl.length)c2.append(vazio('Sem lotes','Cadastre um lote no Rebanho.'));
+  else{const b2=el('div','bars');
+    pl.forEach(x=>{const b=el('div','bar');b.append(el('span',null,x.nome));
+      const t=el('div','track'),f=el('div','fill');f.style.width=(x.v/mxl*100)+'%';t.append(f);
+      b.append(t,el('b',null,BRL0(x.v)));b2.append(b)});
+    c2.append(b2)}
+  g.append(c2);
+  v.append(g);
+  v.append(tabela('nutricao',[
+    {l:'Data',v:r=>r.data,get:r=>dBR(r.data)},
+    {l:'Lote',v:r=>nomeLote(r.loteId),get:r=>r.loteId?tag(nomeLote(r.loteId)):'—'},
+    {l:'Insumo',v:r=>r.tipo,get:r=>r.tipo},
+    {l:'Quantidade',r:1,v:r=>Number(r.qtd||0),get:r=>INT(r.qtd)+' kg'},
+    {l:'Custo',r:1,v:r=>Number(r.custo||0),get:r=>BRL(r.custo)},
+    {l:'R$/kg',r:1,v:r=>r.qtd?Number(r.custo||0)/Number(r.qtd):0,
+      get:r=>r.qtd?BRL(Number(r.custo||0)/Number(r.qtd)):'—'},
+    {l:'kg por cabeça',r:1,v:r=>{const q=lote(r.loteId)?.qtd;return q?Number(r.qtd||0)/q:0},
+      get:r=>{const q=lote(r.loteId)?.qtd;return q?NUM(Number(r.qtd||0)/q,1):'—'}},
+    {l:'Nota',get:r=>botaoNota(r.nota,r.tipo)},
+    {l:'Obs.',v:r=>r.obs,get:r=>r.obs},
+    {l:'',get:r=>acoesLinha('nutricao',r.id,r.tipo)}
+  ],rows,{
+    totais:{'Quantidade':rs=>INT(soma(rs,'qtd'))+' kg','Custo':rs=>BRL0(soma(rs,'custo'))},
+    vazio:vazio('Nenhum consumo no período','Lance o que foi ao cocho: ração, sal mineral, proteinado, silagem. O custo por arroba sai daqui.',
+      btn('Lançar consumo',()=>abrir('nutricao'),'primary','mais'))
+  }));
+}
+
+function telaSanidade(v){
+  const rows=filtra(S.sanidade,[o=>o.produto,o=>o.tipo,o=>nomeLote(o.loteId)]);
+  const al=alertasSanidade(),atraso=al.filter(a=>a.d<0);
+  if(atraso.length){
+    const n=el('div','note alert');n.append(ico('aviso'));
+    n.append(el('span',null,atraso.length+' dose(s) em atraso: '+
+      atraso.slice(0,3).map(a=>a.produto+' ('+nomeLote(a.loteId)+')').join('; ')+'.'));
+    v.append(n);
+  }
+  v.append(stats([
+    stat('Custo sanitário',BRL0(soma(rows,'custo')),
+      PERIODOS[ui.periodo]+(cabecas()?(' · '+BRL(soma(rows,'custo')/cabecas())+' por cabeça'):'')),
+    stat('Manejos no período',INT(rows.length),''),
+    stat('Doses em atraso',INT(atraso.length),atraso.length?'resolver primeiro':'nada vencido',atraso.length?'crit':'ok'),
+    stat('Vencendo em 45 dias',INT(al.filter(a=>a.d>=0).length),'',al.filter(a=>a.d>=0).length?'warn':'')
+  ]));
+  v.append(tabela('sanidade',[
+    {l:'Aplicado em',v:r=>r.data,get:r=>dBR(r.data)},
+    {l:'Lote',v:r=>nomeLote(r.loteId),get:r=>r.loteId?tag(nomeLote(r.loteId)):'—'},
+    {l:'Tipo',v:r=>r.tipo,get:r=>r.tipo},
+    {l:'Produto',v:r=>r.produto,get:r=>r.produto},
+    {l:'Dose',v:r=>r.dose,get:r=>r.dose},
+    {l:'Custo',r:1,v:r=>Number(r.custo||0),get:r=>BRL(r.custo)},
+    {l:'Próxima dose',v:r=>r.proxima||'',get:r=>{
+      if(!r.proxima)return'—';const d=dias(hoje(),r.proxima);
+      return chip(dBR(r.proxima)+(d<0?' · atrasada':' · '+d+' d'),d<0?'crit':d<=15?'warn':'ok')}},
+    {l:'Nota',get:r=>botaoNota(r.nota,r.produto)},
+    {l:'Obs.',v:r=>r.obs,get:r=>r.obs},
+    {l:'',get:r=>acoesLinha('sanidade',r.id,r.produto)}
+  ],rows,{
+    totais:{'Custo':rs=>BRL0(soma(rs,'custo'))},
+    vazio:vazio('Nenhum manejo no período','Lance vacina, vermífugo e carrapaticida com a data da próxima dose: a plataforma avisa antes de vencer.',
+      btn('Lançar manejo',()=>abrir('sanidade'),'primary','mais'))
+  }));
+}
+
+function telaReproducao(v){
+  const ix=indicesRepro();
+  v.append(stats([
+    stat('Matrizes ativas',INT(ix.matrizes),'vacas e novilhas'),
+    stat('Coberturas e IA',INT(ix.cob),'no histórico'),
+    stat('Taxa de prenhez',ix.prenhez!=null?NUM(ix.prenhez,0)+'%':'—','dos diagnósticos feitos',
+      ix.prenhez==null?'':(ix.prenhez>=80?'ok':ix.prenhez>=60?'warn':'crit')),
+    stat('Natalidade',ix.natalidade!=null?NUM(ix.natalidade,0)+'%':'—','partos por matriz ativa'),
+    stat('Partos',INT(ix.partos),INT(ix.desmames)+' desmame(s)'),
+    stat('Peso ao desmame',ix.pesoDesmame!=null?INT(ix.pesoDesmame)+' kg':'—','média lançada'),
+    stat('Intervalo entre partos',ix.intervalo!=null?INT(ix.intervalo)+' dias':'—','bom até 420 dias',
+      ix.intervalo==null?'':(ix.intervalo<=420?'ok':'warn'))
+  ]));
+  const g=el('div','cols');
+  const c1=caixa('Agenda de partos','gestação de '+GESTACAO+' dias');
+  const pp=partosPrevistos();
+  if(!pp.length)c1.append(vazio('Nenhuma matriz coberta','Lance a cobertura ou a IA e a previsão de parto aparece aqui.',
+    btn('Lançar cobertura',()=>abrir('reproducao'),'primary','mais')));
+  pp.forEach(p=>c1.append(linha(nomeAnimal(p.a.id),p.s.cls,dBR(p.s.prev),
+    chip(p.s.d<0?('passou '+(-p.s.d)+' d'):(p.s.d+' dias'),p.s.d<0?'crit':p.s.d<=30?'warn':'ok'))));
+  if(pp.length)c1.append(el('p','hint','Previsão = cobertura + '+GESTACAO+' dias. Aparte de pré-parto uns 60 dias antes.'));
+  g.append(c1);
+  const c2=caixa('Situação de cada matriz',ix.matrizes+' matriz(es)');
+  const ms=matrizes();
+  if(!ms.length)c2.append(vazio('Nenhuma matriz cadastrada','Cadastre as fêmeas em Animais, com brinco, para acompanhar aqui.',
+    btn('Cadastrar matriz',()=>abrir('animais'),'primary','mais')));
+  ms.forEach(a=>{const st=situacaoMatriz(a);
+    c2.append(linha(nomeAnimal(a.id),'',(idadeMeses(a.nascimento)??'—')+' meses',
+      chip(st.st,st.cls==='plain'?'':st.cls)))});
+  g.append(c2);
+  v.append(g);
+  const rows=filtra(S.reproducao,[o=>nomeAnimal(o.matrizId),o=>o.tipo,o=>o.touro,o=>o.bezerro]);
+  v.append(tabela('reproducao',[
+    {l:'Data',v:r=>r.data,get:r=>dBR(r.data)},
+    {l:'Matriz',v:r=>nomeAnimal(r.matrizId),get:r=>tag(nomeAnimal(r.matrizId))},
+    {l:'Evento',v:r=>r.tipo,get:r=>chip(r.tipo,r.tipo==='Parição'?'ok':r.tipo==='Aborto'?'crit':'')},
+    {l:'Touro ou sêmen',v:r=>r.touro,get:r=>r.touro},
+    {l:'Resultado',v:r=>r.resultado,get:r=>r.resultado?chip(r.resultado,r.resultado==='Prenha'?'ok':'crit'):'—'},
+    {l:'Bezerro',v:r=>r.bezerro,get:r=>r.bezerro?tag(r.bezerro,'info'):'—'},
+    {l:'Sexo',v:r=>r.sexoBezerro,get:r=>r.sexoBezerro},
+    {l:'Peso',r:1,v:r=>Number(r.peso||0),get:r=>r.peso?INT(r.peso)+' kg':'—'},
+    {l:'Obs.',v:r=>r.obs,get:r=>r.obs},
+    {l:'',get:r=>acoesLinha('reproducao',r.id,r.tipo)}
+  ],rows,{
+    vazio:vazio('Nenhum evento lançado','Cobertura, diagnóstico, parição e desmame de cada matriz ficam aqui, com a previsão de parto calculada.',
+      btn('Lançar evento',()=>abrir('reproducao'),'primary','mais'))
+  }));
+}
+
+function telaCustos(v){
+  const desp=filtra(S.despesas,[o=>o.descricao,o=>o.categoria,o=>nomeLote(o.loteId)]);
+  const nut=S.nutricao.filter(o=>noPeriodo(o.data)),san=S.sanidade.filter(o=>noPeriodo(o.data));
+  const totalPer=soma(nut,'custo')+soma(san,'custo')+soma(desp,'valor');
+  const cpa=custoPorArroba(),cot=cotacao(),ap=arrobasProduzidas();
+  v.append(stats([
+    stat('Custo no período',BRL0(totalPer),PERIODOS[ui.periodo]+' · nutrição + sanidade + despesas'),
+    stat('Custo do ciclo',BRL0(custoTotal()),'desde a entrada dos lotes'),
+    stat('Arrobas produzidas',NUM(ap,1)+' @','ganho de peso desde a entrada'),
+    stat('Custo por @ produzida',cpa!=null?BRL(cpa):'—','sem contar a compra do animal'),
+    stat('Preço de equilíbrio',cpa!=null?BRL(cpa):'—','abaixo disso a arroba dá prejuízo',
+      cpa!=null?(cot>cpa?'ok':'warn'):''),
+    stat('Receita de vendas',BRL0(receita()),S.vendas.length+' venda(s)'),
+    stat('Resultado',BRL0(receita()-custoTotal()),'receita menos custos',receita()-custoTotal()>=0?'ok':'crit')
+  ]));
+  const g=el('div','cols');
+  const c=caixa('Despesas por categoria',BRL0(soma(desp,'valor'))+' no período');
+  const m={};desp.forEach(d=>{m[d.categoria]=(m[d.categoria]||0)+Number(d.valor||0)});
+  const ent=Object.entries(m).sort((a,b)=>b[1]-a[1]),mx=Math.max(...ent.map(e=>e[1]),1);
+  if(!ent.length)c.append(vazio('Sem despesa no período','Mão de obra, diesel, pasto e maquinário entram aqui.'));
+  else{const bars=el('div','bars');
+    ent.forEach(([k,val])=>{const b=el('div','bar');b.append(el('span',null,k));
+      const t=el('div','track'),f=el('div','fill');f.style.width=(val/mx*100)+'%';t.append(f);
+      b.append(t,el('b',null,BRL0(val)));bars.append(b)});
+    c.append(bars)}
+  g.append(c);
+  const c2=caixa('Vendas realizadas',S.vendas.length?('preço médio '+BRL(soma(S.vendas,'preco')/S.vendas.length)+' por @'):'');
+  if(!S.vendas.length)c2.append(vazio('Nenhuma venda lançada','Lance a venda com as arrobas e o preço: o resultado do ciclo se fecha sozinho.',
+    btn('Lançar venda',()=>abrir('vendas'),'primary','mais')));
+  [...S.vendas].sort((a,b)=>b.data.localeCompare(a.data)).forEach(x=>{
+    const r=linha(dBR(x.data),'plain',x.descricao+' · '+NUM(x.arrobas,0)+' @',BRL0(x.valor));
+    r.append(acoesLinha('vendas',x.id,x.descricao));c2.append(r);
+  });
+  g.append(c2);
+  v.append(g);
+  v.append(tabela('custos',[
+    {l:'Data',v:r=>r.data,get:r=>dBR(r.data)},
+    {l:'Categoria',v:r=>r.categoria,get:r=>r.categoria},
+    {l:'Descrição',v:r=>r.descricao,get:r=>r.descricao},
+    {l:'Lote',v:r=>nomeLote(r.loteId),get:r=>r.loteId?tag(nomeLote(r.loteId)):'geral'},
+    {l:'Valor',r:1,v:r=>Number(r.valor||0),get:r=>BRL(r.valor)},
+    {l:'Nota',get:r=>botaoNota(r.nota,r.descricao)},
+    {l:'',get:r=>acoesLinha('despesas',r.id,r.descricao)}
+  ],desp,{
+    totais:{'Valor':rs=>BRL0(soma(rs,'valor'))},
+    vazio:vazio('Nenhuma despesa no período','Ração e remédio já entram por Nutrição e Sanidade. Aqui vai o resto: diária, diesel, pasto, maquinário, compra de animal.',
+      btn('Lançar despesa',()=>abrir('despesas'),'primary','mais'))
+  }));
+}
+
+function telaMercado(v){
+  const cot=cotacao(),ord=[...S.cotacoes].sort((a,b)=>a.data.localeCompare(b.data));
+  const prim=ord[0],ult=ord[ord.length-1];
+  const varPct=(prim&&ult&&prim!==ult&&Number(prim.valor))?((ult.valor-prim.valor)/prim.valor*100):null;
+  const cpa=custoPorArroba(),alvo=Number(S.config.precoDesejado||0);
+  v.append(stats([
+    stat('Arroba hoje',cot?BRL(cot):'—',ult?(dBR(ult.data)+' · '+(ult.praca||'sua praça')):'lance a primeira'),
+    stat('Variação no histórico',varPct!=null?((varPct>0?'+':'')+NUM(varPct,1)+'%'):'—',prim?('desde '+dBR(prim.data)):'',
+      varPct==null?'':(varPct>0?'ok':varPct<0?'crit':'')),
+    stat('Margem por arroba',(cot&&cpa!=null)?BRL(cot-cpa):'—','preço menos custo de produção',
+      (cot&&cpa!=null)?(cot-cpa>0?'ok':'crit'):''),
+    stat('Preço-alvo',alvo?BRL(alvo):'—',
+      alvo?(cot>=alvo?'atingido':('faltam '+BRL(alvo-cot))):'defina em Ajustes',
+      alvo?(cot>=alvo?'ok':'warn'):'')
+  ]));
+  const c=caixa('Histórico da arroba',S.cotacoes.length+' lançamento(s)');
+  if(ord.length)c.append(grafico(230,optCotacao()));
+  else c.append(vazio('Nenhuma cotação lançada','Anote o preço da sua praça ou busque na web pelo botão acima.',
+    btn('Lançar cotação',()=>abrir('cotacoes'),'primary','mais')));
+  v.append(c);
+
+  const sim=caixa('Simulador de venda','calcula enquanto você digita');
+  const wrap=el('div','fields');
+  const ls=el('label');ls.append(el('span',null,'Lote'));
+  const sel=el('select');sel.id='simLote';
+  S.lotes.forEach(l=>{const o=el('option',null,l.nome);o.value=l.id;sel.append(o)});
+  ls.append(sel);wrap.append(ls);
+  const mk=(lbl,id,val)=>{const l=el('label');l.append(el('span',null,lbl));
+    const i=el('input');i.type='number';i.id=id;i.step='any';i.min='0';i.value=val??'';l.append(i);wrap.append(l);return i};
+  const iq=mk('Cabeças a vender','simQtd',S.lotes[0]?.qtd||'');
+  const ip=mk('R$ por arroba','simPreco',cot||'');
+  const iF=mk('Frete e comissão (R$)','simFrete',0);
+  sim.append(wrap);
+  const out=el('div');out.style.marginTop='12px';sim.append(out);
+  function calc(){
+    const l=lote(sel.value);out.textContent='';
+    if(!l){out.append(vazio('Sem lote para simular','Cadastre um lote no Rebanho e volte aqui antes de fechar negócio.',
+      btn('Cadastrar lote',()=>abrir('lotes'),'primary','mais')));return}
+    const q=Number(iq.value||0),preco=Number(ip.value||0),frete=Number(iF.value||0);
+    const pk=lotePeso(l),a=kgToAt(pk),tot=a*q,bruto=tot*preco,liq=bruto-frete;
+    const ganho=Math.max(0,pk-Number(l.pesoEntrada||0));
+    const custo=cpa!=null?cpa*kgToAt(ganho)*q:null;
+    const linhas=[['Peso médio do lote',INT(pk)+' kg'],['Arrobas por cabeça',NUM(a,2)+' @'],
+      ['Arrobas no negócio',NUM(tot,1)+' @'],['Bruto',BRL(bruto)],['Frete e comissão','− '+BRL(frete)],
+      ['Líquido',BRL(liq)],['Líquido por cabeça',q?BRL(liq/q):'—']];
+    if(custo!=null)linhas.push(['Custo das arrobas produzidas','− '+BRL(custo)],['Resultado estimado',BRL(liq-custo)]);
+    linhas.forEach(([k,val],i)=>{
+      const r=el('div','line');r.append(el('span',null,k));
+      const b=el('b',null,val);
+      if(i===linhas.length-1){b.style.color='var(--tag-2)';b.style.fontSize='16px'}
+      r.append(b);out.append(r);
+    });
+  }
+  [sel,iq,ip,iF].forEach(x=>x.addEventListener('input',calc));
+  v.append(sim);requestAnimationFrame(calc);
+
+  const rows=filtra(S.cotacoes,[o=>o.praca]);
+  v.append(tabela('cotacoes',[
+    {l:'Data',v:r=>r.data,get:r=>dBR(r.data)},
+    {l:'Praça ou fonte',v:r=>r.praca,get:r=>r.praca},
+    {l:'R$ por arroba',r:1,v:r=>Number(r.valor||0),get:r=>BRL(r.valor)},
+    {l:'',get:r=>acoesLinha('cotacoes',r.id,BRL(r.valor))}
+  ],rows,{
+    vazio:vazio('Nenhuma cotação lançada','Anote o indicador ou o preço que o comprador da sua região está pagando. Dois lançamentos já desenham a curva.',
+      btn('Lançar cotação',()=>abrir('cotacoes'),'primary','mais'))
+  }));
+}
+
+function telaLeiloes(v){
+  const prox=proximosLeiloes(),p0=prox[0];
+  const rows=filtra(S.leiloes,[o=>o.nome,o=>o.cidade,o=>o.local,o=>o.categoria]);
+  v.append(stats([
+    stat('Na agenda',INT(prox.length),'daqui para a frente'),
+    stat('Próximo',p0?dBR(p0.data):'—',p0?(p0.nome+' · '+p0.d+' dias'):'cadastre um remate'),
+    stat('Lotes no ponto até lá',p0?INT(prontos().filter(x=>x.prev!=null&&x.prev<=p0.d).length):'—',
+      p0?('de '+S.lotes.length+' lote(s)'):'')
+  ]));
+  v.append(tabela('leiloes',[
+    {l:'Data',v:r=>r.data,get:r=>dBR(r.data)},
+    {l:'Faltam',r:1,v:r=>dias(hoje(),r.data),get:r=>{const d=dias(hoje(),r.data);
+      return chip(d<0?'passou':d+' dias',d<0?'plain':d<=7?'warn':'ok')}},
+    {l:'Leilão',v:r=>r.nome,get:r=>r.nome},
+    {l:'Categoria',v:r=>r.categoria,get:r=>r.categoria},
+    {l:'Cidade/UF',v:r=>r.cidade,get:r=>r.cidade},
+    {l:'Local ou canal',v:r=>r.local,get:r=>r.local},
+    {l:'Obs.',v:r=>r.obs,get:r=>r.obs},
+    {l:'',get:r=>acoesLinha('leiloes',r.id,r.nome)}
+  ],rows,{
+    vazio:vazio('Agenda vazia','Anote a data dos remates que você acompanha. A plataforma mostra quais lotes batem a meta de peso até lá.',
+      btn('Cadastrar leilão',()=>abrir('leiloes'),'primary','mais'))
+  }));
+  if(p0&&S.lotes.length){
+    const c=caixa('Preparo para '+p0.nome,dBR(p0.data)+' · faltam '+p0.d+' dias');
+    prontos().forEach(x=>{
+      const dentro=x.prev!=null&&x.prev<=p0.d;
+      c.append(linha(x.l.nome,dentro?'ok':'plain',
+        INT(x.peso)+' kg · '+NUM(kgToAt(x.peso)*Number(x.l.qtd||0),0)+' @',
+        x.prev==null?'sem GMD':(dentro?'bate a meta':'faltam '+(x.prev-p0.d)+' dias a mais')));
+    });
+    v.append(c);
+  }
+}
+
+function telaAjustes(v){
+  const g=el('div','cols');
+  const c=caixa('Parâmetros de cálculo','entram em todas as contas');
+  const f=el('div','fields');
+  [['fazenda','Nome da fazenda','text'],['rendimento','Rendimento de carcaça (%)','number'],
+   ['metaPeso','Peso de abate alvo (kg)','number'],['precoDesejado','Preço-alvo da arroba (R$)','number']]
+  .forEach(([k,l,t])=>{
+    const lab=el('label');lab.append(el('span',null,l));
+    const i=el('input');i.type=t;i.id='cfg_'+k;if(t==='number')i.step='any';i.value=S.config[k]??'';
+    i.addEventListener('change',()=>{S.config[k]=(t==='number')?Number(i.value||0):i.value;gravarConfig();toast('Ajuste salvo.')});
+    lab.append(i);f.append(lab);
+  });
+  c.append(f);
+  c.append(el('p','hint','Arroba fixa em 15 kg de carcaça. Rendimento comum em nelore de corte: 50% a 54%.'));
+  g.append(c);
+
+  const c2=caixa('Backup e sincronização','memória guardada neste aparelho');
+  const acts=el('div','tools');
+  acts.append(btn('Copiar backup',async()=>{
+    try{await navigator.clipboard.writeText(JSON.stringify(S));toast('Backup copiado. Cole num arquivo e guarde.')}
+    catch(e){toast('Não consegui copiar. Selecione o texto da caixa abaixo.')}
+  },'','baixar'));
+  acts.append(btn('Restaurar de um backup',restaurar,'','nuvem'));
+
+  c2.append(acts);
+  const ta=el('textarea');ta.rows=4;ta.readOnly=true;ta.setAttribute('aria-label','Texto do backup');
+  ta.style.cssText='width:100%;margin-top:10px;background:var(--ground);border:1px solid var(--line-2);border-radius:7px;padding:8px;font-size:11.5px';
+  ta.value=JSON.stringify(S);c2.append(ta);
+  c2.append(el('p','hint','Neste app os lançamentos ficam guardados no próprio aparelho e abrem sem internet. O backup é a cópia que você leva para outro celular ou guarda no Drive.'));
+  g.append(c2);
+  if(window.extraAjustes)window.extraAjustes(g);
+
+  const c3=caixa('Como cada conta é feita','para você conferir');
+  [['Arrobas por cabeça','peso vivo × rendimento ÷ 15'],
+   ['GMD','(peso atual − peso anterior) ÷ dias entre as pesagens'],
+   ['Arrobas produzidas','ganho desde a entrada, em arrobas, × cabeças'],
+   ['Custo por arroba produzida','custo do ciclo ÷ arrobas produzidas'],
+   ['Valor do rebanho','arrobas totais × última cotação lançada'],
+   ['Projeção de abate','(peso alvo − peso atual) ÷ GMD'],
+   ['Previsão de parto','cobertura ou IA + '+GESTACAO+' dias'],
+   ['Taxa de prenhez','diagnósticos “prenha” ÷ diagnósticos feitos'],
+   ['Intervalo entre partos','média de dias entre parições da mesma matriz']]
+  .forEach(([k,val])=>{const r=el('div','line');r.append(el('span',null,k),el('b',null,val));c3.append(r)});
+  g.append(c3);
+
+  const c4=caixa('Apagar tudo','não tem volta depois do aviso');
+  c4.append(el('p','hint','Remove todos os lançamentos, na sua conta e neste aparelho. Dá para desfazer por 8 segundos depois de clicar.'));
+  const z=el('div','tools');z.style.marginTop='10px';
+  z.append(btn('Apagar todos os lançamentos',async()=>{
+    const n=COLS.reduce((s,c)=>s+S[c].length,0);
+    if(!n){toast('Não há nada para apagar.');return}
+    const bk=JSON.parse(JSON.stringify(S));
+    for(const col of COLS)for(const o of [...S[col]])await apagarDireto(col,o.id);
+    render();
+    toast('Apagados '+n+' lançamento(s).',{acao:'Desfazer',fn:async()=>{
+      COLS.forEach(c=>S[c]=bk[c]);S.config=bk.config;saveLocal();render();salvarTudo();}});
+  },''));
+  c4.append(z);
+  g.append(c4);
+  v.append(g);
+}
+function restaurar(){
+  editando=null;
+  $('#dlgTitle').textContent='Restaurar de um backup';
+  const box=$('#dlgFields');box.className='fields';box.textContent='';
+  const lab=el('label','wide');lab.append(el('span',null,'Cole aqui o texto do backup (JSON)'));
+  const ta=el('textarea');ta.rows=8;ta.id='bkp';ta.required=true;lab.append(ta);box.append(lab);
+  box.append(el('p','hint','Substitui tudo o que está na tela pelos dados do backup.'));
+  $('#dlgOk').textContent='Restaurar';$('#dlgOk').style.display='';
+  const form=$('#form');
+  const h=ev=>{
+    form.removeEventListener('submit',h);
+    try{
+      const o=JSON.parse($('#bkp').value.trim());
+      COLS.forEach(c=>{if(Array.isArray(o[c]))S[c]=o[c]});
+      if(o.config)S.config={...S.config,...o.config};
+      demo=false;saveLocal();render();toast('Backup restaurado. Guardando na conta…');salvarTudo();
+    }catch(e){ev.preventDefault();toast('Esse texto não é um backup válido.');form.addEventListener('submit',h)}
+  };
+  form.addEventListener('submit',h);
+  $('#dlg').showModal();
+}
+
+/* ===================== render ===================== */
+const TELAFN={painel:telaPainel,consultor:telaConsultor,rebanho:telaRebanho,animais:telaAnimais,pesagens:telaPesagens,nutricao:telaNutricao,
+  sanidade:telaSanidade,reproducao:telaReproducao,custos:telaCustos,mercado:telaMercado,leiloes:telaLeiloes,ajustes:telaAjustes};
+const TOPO={
+  painel:()=>['Painel da fazenda','O rebanho, o dinheiro e o que vence primeiro.',
+    {acoes:[btn('Pesagem',()=>abrir('pesagens'),'','pesagens'),btn('Cotação',()=>abrir('cotacoes'),'','mercado'),
+      btn('Lançar',lancar,'primary','mais')]}],
+  rebanho:()=>['Rebanho','Lotes no pasto. O peso vem da última pesagem lançada.',
+    {busca:'Buscar lote ou pasto',acoes:[btn('Planilha',exportarTela,'','baixar'),btn('Novo lote',()=>abrir('lotes'),'primary','mais')]}],
+  animais:()=>['Animais por brinco','Ficha individual de cada cabeça que você acompanha de perto.',
+    {busca:'Buscar brinco, nome, mãe',acoes:[btn('Pesar animal',()=>abrir('pesagens'),''),
+      btn('Planilha',exportarTela,'','baixar'),btn('Novo animal',()=>abrir('animais'),'primary','mais')]}],
+  pesagens:()=>['Pesagens','Cada pesagem recalcula peso, arroba, GMD e data de venda.',
+    {busca:'Buscar lote ou animal',periodo:1,acoes:[btn('Planilha',exportarTela,'','baixar'),btn('Nova pesagem',()=>abrir('pesagens'),'primary','mais')]}],
+  nutricao:()=>['Nutrição','Quanto foi ao cocho, em cada lote, e o que custou.',
+    {busca:'Buscar insumo ou lote',periodo:1,acoes:[btn('Planilha',exportarTela,'','baixar'),
+      ...(IA&&limitesIA.images?[btn('Ler nota fiscal',lerNota,'','nota')]:[]),
+      btn('Novo consumo',()=>abrir('nutricao'),'primary','mais')]}],
+  sanidade:()=>['Sanidade','Vacina, vermífugo e carrapaticida, com a próxima dose na agenda.',
+    {busca:'Buscar produto ou lote',periodo:1,acoes:[btn('Planilha',exportarTela,'','baixar'),btn('Novo manejo',()=>abrir('sanidade'),'primary','mais')]}],
+  reproducao:()=>['Reprodução','Cobertura, diagnóstico, parição e desmame de cada matriz.',
+    {busca:'Buscar matriz ou evento',acoes:[btn('Nova matriz',()=>abrir('animais'),''),
+      btn('Planilha',exportarTela,'','baixar'),btn('Novo evento',()=>abrir('reproducao'),'primary','mais')]}],
+  custos:()=>['Custos e resultado','Todo gasto do ciclo e quanto custa produzir cada arroba.',
+    {busca:'Buscar despesa',periodo:1,acoes:[btn('Planilha',exportarTela,'','baixar'),
+      ...(IA&&limitesIA.images?[btn('Ler nota fiscal',lerNota,'','nota')]:[]),
+      btn('Venda',()=>abrir('vendas'),''),btn('Nova despesa',()=>abrir('despesas'),'primary','mais')]}],
+  mercado:()=>['Mercado e simulação','Acompanhe a arroba e veja o que sai do lote antes de fechar negócio.',
+    {busca:'Buscar praça',acoes:[btn('Planilha',exportarTela,'','baixar'),
+      ...(IA&&limitesIA.webSearch?[btn('Buscar cotação na web',buscarCotacao,'','web')]:[]),
+      btn('Nova cotação',()=>abrir('cotacoes'),'primary','mais')]}],
+  leiloes:()=>['Leilões','Os remates que você acompanha e quem está pronto para eles.',
+    {busca:'Buscar leilão ou cidade',acoes:[btn('Planilha',exportarTela,'','baixar'),btn('Novo leilão',()=>abrir('leiloes'),'primary','mais')]}],
+  consultor:()=>['Consultor da fazenda','Pergunte sobre venda, custo e manejo: ele lê os seus números antes de responder.',
+    {acoes:[conversa.length?btn('Limpar conversa',()=>{conversa=[];render()},'quiet'):null].filter(Boolean)}],
+  ajustes:()=>['Ajustes','Parâmetros, backup e as fórmulas de cada conta.',{}]
+};
+function render(){
+  limpaGraficos();
+  navegacao();
+  $('#fazenda').textContent=S.config.fazenda||'gestão de gado de corte';
+  const t=(TOPO[rota]||TOPO.painel)();
+  topo(t[0],t[1],t[2]);
+  const v=$('#view');v.textContent='';
+  if(carregando){
+    const p=el('div','panel');
+    [92,74,60,80,48].forEach(w=>{const k=el('div','skel');k.style.width=w+'%';p.append(k)});
+    v.append(p);return;
+  }
+  if(demo){
+    const n=el('div','note');n.append(ico('vazio'));
+    const w=el('span');
+    w.append(el('b',null,'Dados de exemplo. '),
+      document.createTextNode('Nada foi salvo ainda: use estes dados como ponto de partida ou limpe para lançar o seu rebanho.'));
+    n.append(w);
+    const a=el('div','tools');
+    a.append(btn('Usar estes dados',()=>{demo=false;saveLocal();salvarTudo()},'primary'),
+      btn('Começar do zero',()=>{COLS.forEach(c=>S[c]=[]);
+        S.config={fazenda:'',rendimento:52,metaPeso:540,precoDesejado:0};
+        demo=false;saveLocal();render();toast('Pronto. Comece lançando um lote em Rebanho.')},'quiet'));
+    n.append(a);v.append(n);
+  }
+  (TELAFN[rota]||telaPainel)(v);
+  if(flashId)setTimeout(()=>{flashId=null},1300);
+}
+function temaAtual(){const c=document.documentElement.getAttribute('data-theme');
+  return c||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}
+$('#btnTema').onclick=()=>{
+  const novo=temaAtual()==='dark'?'light':'dark';
+  document.documentElement.setAttribute('data-theme',novo);
+  try{localStorage.setItem('curral-tema',novo)}catch(e){}
+  render();
+};
+addEventListener('hashchange',()=>{const h=location.hash.replace('#','');if(TELAFN[h]&&h!==rota){rota=h;render()}});
+addEventListener('keydown',e=>{
+  if(e.metaKey||e.ctrlKey||e.altKey)return;
+  if(e.target.matches&&e.target.matches('input,select,textarea'))return;
+  if($('#dlg').open)return;
+  if(e.key==='n'||e.key==='N'){e.preventDefault();lancar()}
+  else if(e.key==='/'){const b=$('#busca');if(b){e.preventDefault();b.focus()}}
+});
+function salvaUi(){try{localStorage.setItem('curral-ui',JSON.stringify({periodo:ui.periodo,ordem:ui.ordem}))}catch(e){}}
+function carregaUi(){try{const o=JSON.parse(localStorage.getItem('curral-ui')||'{}');
+  if(o.periodo)ui.periodo=o.periodo;if(o.ordem)ui.ordem=o.ordem}catch(e){}}
+
+/* ===================== início ===================== */
+(function(){
+  try{const t=localStorage.getItem('curral-tema');if(t)document.documentElement.setAttribute('data-theme',t)}catch(e){}
+  carregaUi();
+  const h=location.hash.replace('#','');if(TELAFN[h])rota=h;
+  const d=window.claude?.hot?.data;
+  if(d&&TELAFN[d.rota]){rota=d.rota;if(d.periodo)ui.periodo=d.periodo}
+  if(!loadLocal()){Object.assign(S,dadosDemo());demo=true}
+  render();
+  conectar();
+  capacidades();
+  window.claude?.hot?.snapshot?.(()=>({rota,periodo:ui.periodo}));
+})();
+</script>
+<script>
+if('serviceWorker' in navigator){
+  addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+}
+</script>
+</body>
+</html>
