@@ -473,6 +473,41 @@ window.NUVEM_SINCRONIZAR=async()=>{
   window.NUVEM_SALVOU();
 };
 
+window.NUVEM_TESTE=async function(url,chave){
+  const passos=[];
+  const diz=(ok,txt,dica)=>passos.push({ok,txt,dica});
+  url=(url||'').trim().replace(/\/+$/,'');
+  chave=(chave||'').trim();
+  if(!/^https:\/\/[a-z0-9.-]+\.supabase\.(co|in)$/i.test(url)&&!/^https?:\/\/localhost/.test(url)){
+    diz(false,'Endereço do projeto','Copie o Project URL em Settings → API. Ele termina em .supabase.co');
+    return passos;
+  }
+  diz(true,'Endereço do projeto');
+  if(chave.length<30){diz(false,'Chave pública','Copie a chave anon public, a longa, em Settings → API.');return passos}
+  let r;
+  try{r=await fetch(url+'/rest/v1/?apikey='+encodeURIComponent(chave),{headers:{apikey:chave}})}
+  catch(e){diz(false,'Alcançar o projeto','Sem internet, ou o endereço está errado.');return passos}
+  if(r.status===401){diz(false,'Chave pública','A chave não foi aceita. Pegue a anon public de novo.');return passos}
+  diz(true,'Projeto responde');
+  let t;
+  try{t=await fetch(url+'/rest/v1/curral?select=user_id&limit=1',{headers:{apikey:chave}})}
+  catch(e){diz(false,'Tabela curral','Não consegui perguntar pela tabela.');return passos}
+  if(t.status===404){
+    diz(false,'Tabela curral','Falta rodar o nuvem.sql: abra SQL Editor → New query, cole o arquivo e clique em Run.');
+    return passos;
+  }
+  diz(true,'Tabela curral existe');
+  const txt=await t.text().catch(()=>'');
+  if(t.status===200&&txt.trim()!=='[]'){
+    diz(false,'Proteção por conta','A tabela devolveu linhas sem ninguém ter entrado. Rode o nuvem.sql inteiro: '+
+      'é ele que liga o RLS e deixa cada conta ver só a própria.');
+    return passos;
+  }
+  diz(true,'Protegida: sem login, ninguém lê');
+  diz(true,'Tudo pronto. Agora é criar a sua conta aqui no app.');
+  return passos;
+};
+
 /* tela de entrada da conta */
 function telaConta(){
   if(document.getElementById('travaConta')||document.getElementById('trava'))return;
@@ -624,7 +659,24 @@ window.extraAjustes=function(g){
     const i2=el('input');i2.type='text';i2.id='nvkey';i2.placeholder='eyJhbGciOi...';i2.value=c0.chave||'';
     l2.append(i2);
     fm.append(l1,l2);nu.append(fm);
+    const saida=el('div');saida.style.cssText='margin-top:10px;display:flex;flex-direction:column;gap:5px';
+    const lerCampos=()=>[(document.getElementById('nvurl').value||'').trim().replace(/\/+$/,''),
+                         (document.getElementById('nvkey').value||'').trim()];
     const t=el('div','tools');
+    t.append(btn('Testar a ligação',async()=>{
+      const [u,k]=lerCampos();
+      saida.textContent='';saida.append(el('p','hint','Conferindo…'));
+      const passos=await window.NUVEM_TESTE(u,k);
+      saida.textContent='';
+      passos.forEach(x=>{
+        const l=el('div');l.style.cssText='display:flex;gap:8px;align-items:flex-start;font-size:13.5px';
+        const m=el('span',null,x.ok?'✓':'✕');
+        m.style.cssText='font-weight:700;color:'+(x.ok?'var(--ok)':'var(--crit)');
+        const c=el('span');c.append(document.createTextNode(x.txt));
+        if(x.dica){const d=el('div','hint');d.textContent=x.dica;d.style.marginTop='2px';c.append(d)}
+        l.append(m,c);saida.append(l);
+      });
+    },''));
     t.append(btn('Guardar e entrar',()=>{
       const u=(document.getElementById('nvurl').value||'').trim().replace(/\/+$/,'');
       const k=(document.getElementById('nvkey').value||'').trim();
@@ -635,7 +687,7 @@ window.extraAjustes=function(g){
     if(window.NUVEM_LIGADA())t.append(btn('Esquecer este projeto',()=>{
       localStorage.removeItem(NUV);localStorage.removeItem(SES);toast('Projeto esquecido.');render();
     },'quiet'));
-    nu.append(t);
+    nu.append(t);nu.append(saida);
     nu.append(el('p','hint','Crie um projeto grátis em supabase.com, rode o arquivo nuvem.sql no SQL Editor e copie '+
       'aqui o Project URL e a chave anon public (Settings → API). A chave anon é pública de propósito: quem guarda '+
       'os seus lançamentos a salvo é a regra por linha do banco, que só deixa cada conta ver a própria.'));
