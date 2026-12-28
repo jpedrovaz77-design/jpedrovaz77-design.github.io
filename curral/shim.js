@@ -345,6 +345,20 @@ setTimeout(()=>{if(navigator.onLine)atualizaExternas();else semRede()},1500);
 
 /* ---------- conta na nuvem (Supabase) ---------- */
 const NUV='curral-nuvem-v1', SES='curral-sessao-v1', MARCO='curral-marco-v1';
+(function(){                      /* link "ligar outro celular": #ligar=... */
+  try{
+    const h=location.hash||'';
+    const m=h.match(/ligar=([A-Za-z0-9+/=_-]+)/);
+    if(!m)return;
+    const j=JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g,'+').replace(/_/g,'/')))));
+    if(j&&j.u&&j.k){
+      localStorage.setItem('curral-nuvem-v1',JSON.stringify({url:String(j.u).replace(/\/+$/,''),chave:String(j.k)}));
+      localStorage.removeItem('curral-so-aqui');
+      history.replaceState(null,'','#conta');
+      setTimeout(()=>{try{toast('Celular ligado à sua conta. Agora é só entrar com e-mail e senha.')}catch(e){}},900);
+    }
+  }catch(e){}
+})();
 let CFG_APP=null;          /* config.json publicado junto do app: nenhum celular precisa configurar nada */
 (async()=>{try{const r=await fetch('config.json?t='+Date.now(),{cache:'no-store'});
   if(!r.ok)return;const c=await r.json();
@@ -623,6 +637,33 @@ window.TELA_CONTA=function(v){
         'projeto Supabase uma única vez; depois disso, qualquer celular entra só com e-mail e senha.'));
     }
     g.append(c);
+  }
+
+  if(pronto){
+    const lc=caixa('Usar em outro celular','sem configurar nada lá');
+    lc.append(el('p','hint','Toque em Gerar link, mande o link para você mesmo (WhatsApp, e-mail) e abra-o no outro '+
+      'celular. Ele já abre ligado à sua conta: lá é só entrar com o mesmo e-mail e senha. '+
+      'O link não leva nenhum lançamento seu, só o endereço do seu banco.'));
+    const cx2=el('div');cx2.style.cssText='display:flex;flex-direction:column;gap:8px';
+    const t3=el('div','tools');
+    t3.append(btn('Gerar link',()=>{
+      const c=cfgNuvem();if(!c){toast('A conta ainda não está ligada aqui.');return}
+      const pac=btoa(unescape(encodeURIComponent(JSON.stringify({u:c.url,k:c.chave}))))
+        .replace(/\+/g,'-').replace(/\//g,'_');
+      const link=location.origin+location.pathname+'#ligar='+pac;
+      cx2.textContent='';
+      const i=el('input');i.readOnly=true;i.value=link;i.style.cssText='font-size:13px';
+      i.onclick=()=>i.select();
+      const t4=el('div','tools');
+      t4.append(btn('Copiar link',async()=>{
+        try{await navigator.clipboard.writeText(link);toast('Link copiado.')}
+        catch(e){i.select();toast('Segure no campo e toque em copiar.')}
+      },'primary','copiar'));
+      if(navigator.share)t4.append(btn('Enviar',()=>navigator.share({title:'Meu Gado',url:link}).catch(()=>{}),'','mais'));
+      cx2.append(i,t4);
+    },'primary','nuvem'));
+    lc.append(t3);lc.append(cx2);
+    g.append(lc);
   }
 
   /* bloco técnico, fechado, para ligar ou trocar o projeto */
