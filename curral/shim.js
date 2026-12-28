@@ -358,7 +358,7 @@ function erroDe(j,r){
   const m=(j&&(j.error_description||j.msg||j.message||j.error))||('erro '+r.status);
   const mapa={'Invalid login credentials':'E-mail ou senha não conferem.',
     'User already registered':'Esse e-mail já tem conta. Use Entrar.',
-    'Email not confirmed':'Confirme o e-mail que a Supabase enviou antes de entrar.',
+    'Email not confirmed':'Falta confirmar: abra o e-mail da Supabase, toque no link e volte aqui para entrar.',
     'Password should be at least 6 characters.':'A senha precisa de pelo menos 6 caracteres.'};
   return mapa[m]||m;
 }
@@ -549,7 +549,8 @@ function telaConta(){
       const r=await fn();
       if(r==='confirme'){
         msg.style.color='#a8ad9c';
-        msg.textContent='Conta criada. Confirme o e-mail que a Supabase mandou e depois entre.';
+        msg.textContent='Conta criada. Abra o e-mail da Supabase e toque no link de confirmação. '+
+          'Não importa que página abrir depois do link: volte para cá e toque em Entrar.';
       }else{
         d.remove();
         await window.NUVEM_SINCRONIZAR();
