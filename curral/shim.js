@@ -575,6 +575,47 @@ window.NUVEM_TESTE=async function(url,chave){
   return passos;
 };
 
+/* ---------- tira os lançamentos de exemplo das versões antigas ---------- */
+function limpaExemplo(){
+  if(typeof dadosDemo!=='function'||typeof COLS==='undefined')return 0;
+  let d;try{d=dadosDemo()}catch(e){return 0}
+  const texto=x=>String(x.nome||x.descricao||x.produto||x.tipo||x.praca||x.brinco||'');
+  let n=0;
+  COLS.forEach(k=>{
+    if(!Array.isArray(S[k])||!Array.isArray(d[k]))return;
+    const porId={};d[k].forEach(x=>porId[x.id]=x);
+    const antes=S[k].length;
+    S[k]=S[k].filter(x=>{
+      const m=porId[x && x.id];
+      if(!m)return true;
+      if(JSON.stringify(x)===JSON.stringify(m))return false;      /* igualzinho ao exemplo */
+      if(texto(x)&&texto(x)===texto(m)&&String(x.data||'')===String(m.data||''))return false;
+      return true;
+    });
+    n+=antes-S[k].length;
+  });
+  if(S.config&&/exemplo/i.test(String(S.config.fazenda||''))){S.config.fazenda='';n++}
+  if(n){
+    demo=false;
+    try{saveLocal()}catch(e){}
+    if(window.ATUALIZA_EXTERNAS)window.ATUALIZA_EXTERNAS(true);   /* a arroba do CEPEA volta na hora */
+    if(typeof render==='function')render();
+    setTimeout(()=>{try{toast('Tirei os lançamentos de exemplo das versões antigas. O app está pronto para os seus.')}catch(e){}},1500);
+  }
+  return n;
+}
+window.LIMPA_EXEMPLO=limpaExemplo;
+setTimeout(limpaExemplo,2500);
+(function(){
+  const antes=window.NUVEM_SINCRONIZAR;
+  if(typeof antes!=='function')return;
+  window.NUVEM_SINCRONIZAR=async function(){
+    const r=await antes.apply(this,arguments);
+    setTimeout(limpaExemplo,400);          /* se o exemplo veio da conta, sai daqui também */
+    return r;
+  };
+})();
+
 /* ===================== aba Conta ===================== */
 /* atalho sempre visivel no topo */
 function botaoConta(){
