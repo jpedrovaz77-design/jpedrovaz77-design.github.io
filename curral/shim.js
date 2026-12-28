@@ -345,7 +345,7 @@ setTimeout(()=>{if(navigator.onLine)atualizaExternas();else semRede()},1500);
 
 /* ---------- conta na nuvem (Supabase) ---------- */
 const NUV='curral-nuvem-v1', SES='curral-sessao-v1', MARCO='curral-marco-v1';
-(function(){                      /* link "ligar outro celular": #ligar=... */
+function leLigar(){               /* link "ligar outro celular": #ligar=... */
   try{
     const h=location.hash||'';
     const m=h.match(/ligar=([A-Za-z0-9+/=_-]+)/);
@@ -356,9 +356,18 @@ const NUV='curral-nuvem-v1', SES='curral-sessao-v1', MARCO='curral-marco-v1';
       localStorage.removeItem('curral-so-aqui');
       history.replaceState(null,'','#conta');
       setTimeout(()=>{try{toast('Celular ligado à sua conta. Agora é só entrar com e-mail e senha.')}catch(e){}},900);
+      return true;
     }
   }catch(e){}
-})();
+  return false;
+}
+leLigar();
+addEventListener('hashchange',()=>{          /* o app ja estava aberto quando o link foi tocado */
+  if(!leLigar())return;
+  jaPerguntou=false;
+  if(typeof render==='function')render();
+  setTimeout(()=>{try{partidaNuvem()}catch(e){}},200);
+});
 let CFG_APP=null;          /* config.json publicado junto do app: nenhum celular precisa configurar nada */
 (async()=>{try{const r=await fetch('config.json?t='+Date.now(),{cache:'no-store'});
   if(!r.ok)return;const c=await r.json();
