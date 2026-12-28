@@ -12,7 +12,7 @@
 <meta name="description" content="Gestão de gado de corte: peso, arrobas, custo por arroba, sanidade, reprodução, mercado e leilões.">
 <link rel="icon" href="icone-192.png">
 <link rel="apple-touch-icon" href="icone-192.png">
-<title>Curral digital</title>
+<title>Meu Gado</title>
 <meta name="claude:search" content="Plataforma de gestão para produtor de gado de corte: lotes, animais por brinco, pesagens com ganho médio diário, consumo de ração e sal, sanidade, reprodução, despesas, cotação da arroba com simulador de venda e agenda de leilões. Mostra arrobas por cabeça, custo por arroba produzida e margem contra o preço do dia. Visual de brinco e marcação de rebanho: coluna escura, etiquetas numeradas e tabelas densas, como um ERP de fazenda enxuto.">
 <style>@font-face{font-family:'Archivo';font-style:normal;font-weight:400 700;font-stretch:62% 125%;
   font-display:swap;src:url(archivo.woff2) format('woff2')}</style>
@@ -397,8 +397,8 @@ canvas.chart{width:100%;height:164px;display:block}
 <div class="app">
   <aside class="rail">
     <div class="mark">
-      <span class="tagmark" aria-hidden="true">CD</span>
-      <span><b>Curral digital</b><span class="sub" id="fazenda">gestão de gado de corte</span></span>
+      <span class="tagmark" aria-hidden="true">MG</span>
+      <span><b>Meu Gado</b><span class="sub" id="fazenda">gestão de gado de corte</span></span>
     </div>
     <nav class="railnav" id="nav" aria-label="Setores"></nav>
     <div class="railfoot">
@@ -2352,8 +2352,28 @@ function carregaUi(){try{const o=JSON.parse(localStorage.getItem('curral-ui')||'
 })();
 </script>
 <script>
+/* o app se atualiza sozinho quando houver internet, sem atrapalhar quem está lançando */
 if('serviceWorker' in navigator){
-  addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+  addEventListener('load',async()=>{
+    let reg=null;
+    try{reg=await navigator.serviceWorker.register('sw.js')}catch(e){return}
+    const olhar=()=>{if(navigator.onLine)reg.update().catch(()=>{})};
+    addEventListener('online',()=>setTimeout(olhar,2000));
+    setInterval(olhar,3*60*60*1000);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)olhar()});
+    reg.addEventListener('updatefound',()=>{
+      const novo=reg.installing;
+      if(!novo)return;
+      novo.addEventListener('statechange',()=>{
+        if(novo.state!=='installed'||!navigator.serviceWorker.controller)return;
+        const ocupado=document.querySelector('dialog[open]')||
+          (document.activeElement&&/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName));
+        if(ocupado)return;                       /* entra na próxima abertura */
+        try{toast('Versão nova do app. Abrindo…')}catch(e){}
+        setTimeout(()=>location.reload(),1400);
+      });
+    });
+  });
 }
 </script>
 </body>

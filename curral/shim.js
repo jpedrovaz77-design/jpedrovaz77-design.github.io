@@ -211,7 +211,7 @@ function telaBloqueio(){
     'flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:28px 22px;'+
     'font-family:Archivo,system-ui,sans-serif;text-align:center';
   d.innerHTML='<img src="icone-192.png" alt="" width="76" height="76" style="border-radius:20px">'+
-    '<div><div style="font-size:21px;font-weight:650;letter-spacing:-.01em">Curral digital</div>'+
+    '<div><div style="font-size:21px;font-weight:650;letter-spacing:-.01em">Meu Gado</div>'+
     '<div id="travaSub" style="font-size:14px;color:#a8ad9c;margin-top:4px">Digite a sua senha para entrar</div></div>';
   const f=document.createElement('form');
   f.style.cssText='display:flex;flex-direction:column;gap:10px;width:min(320px,100%)';
@@ -286,6 +286,56 @@ window.TIRA_SENHA=async function(velha){
   }catch(e){return false}
 };
 
+function marcaEstado(cls,txt){try{setSync(cls,txt)}catch(e){}}
+const hora=()=>new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+
+/* ---------- o que vem de fora: só quando há internet ---------- */
+const AUTO='curral-auto-v1';
+const autoCfg=()=>{try{return JSON.parse(localStorage.getItem(AUTO)||'{"ligado":true}')}catch(e){return {ligado:true}}};
+const porAuto=o=>{try{localStorage.setItem(AUTO,JSON.stringify({...autoCfg(),...o}))}catch(e){}};
+window.AUTO_CFG=autoCfg;
+window.AUTO_LIGA=v=>porAuto({ligado:!!v});
+
+function semRede(){
+  if(!navigator.onLine)marcaEstado('warn','sem internet · tudo salvo aqui');
+}
+async function comRede(){
+  if(window.NUVEM_LOGADO&&window.NUVEM_LOGADO()){try{await window.NUVEM_SINCRONIZAR()}catch(e){}}
+  else marcaEstado('ok','guardado no aparelho');
+  atualizaExternas();
+}
+addEventListener('offline',semRede);
+addEventListener('online',()=>setTimeout(comRede,1200));
+
+async function atualizaExternas(forcado){
+  const c=autoCfg();
+  if(!forcado&&!c.ligado)return;
+  if(!navigator.onLine)return;
+  if(typeof IA==='undefined'||!IA||!limitesIA||!limitesIA.webSearch)return;
+  const horas=c.ultima?(Date.now()-Date.parse(c.ultima))/3600000:999;
+  if(!forcado&&horas<20)return;
+  porAuto({ultima:new Date().toISOString()});
+  try{
+    const r=await IA.json('Busque na web o valor mais recente do indicador do boi gordo B3/Cepea, '+
+      'em reais por arroba, e responda só este JSON: '+
+      '{"valor":number,"data":"AAAA-MM-DD","praca":"nome curto da fonte"}. '+
+      'Se não achar valor confiável de hoje ou de ontem, responda {"valor":null}.',
+      {webSearch:true,modelTier:'default'});
+    if(!r||!r.valor||!isFinite(r.valor))return;
+    const dia=/^\d{4}-\d{2}-\d{2}$/.test(String(r.data||''))?r.data:hoje();
+    const jaTem=S.cotacoes.some(x=>x.data===dia&&Math.abs(Number(x.valor)-Number(r.valor))<0.01);
+    if(jaTem)return;
+    S.cotacoes.push({id:'auto'+Date.now(),data:dia,valor:Number(r.valor),
+      praca:(String(r.praca||'indicador').slice(0,40))+' · automático'});
+    demo=false;saveLocal();
+    if(typeof render==='function')render();
+    if(typeof toast==='function')toast('Arroba de '+dia.split('-').reverse().join('/')+': R$ '+
+      Number(r.valor).toFixed(2).replace('.',',')+' — atualizada sozinha.');
+  }catch(e){}
+}
+window.ATUALIZA_EXTERNAS=atualizaExternas;
+setTimeout(()=>{if(navigator.onLine)atualizaExternas();else semRede()},4000);
+
 /* ---------- conta na nuvem (Supabase) ---------- */
 const NUV='curral-nuvem-v1', SES='curral-sessao-v1', MARCO='curral-marco-v1';
 let fila=null, enviando=false;
@@ -348,8 +398,7 @@ async function rest(caminho,opc){
     throw new Error((j&&(j.message||j.hint))||('a nuvem respondeu '+r.status));}
   return r.status===204?null:r.json();
 }
-function marcaEstado(cls,txt){try{setSync(cls,txt)}catch(e){}}
-const hora=()=>new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+
 
 window.NUVEM_PUXAR=async()=>{
   const s=sessao();if(!s)return null;
@@ -432,7 +481,7 @@ function telaConta(){
     'flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:28px 22px;'+
     'font-family:Archivo,system-ui,sans-serif;text-align:center';
   d.innerHTML='<img src="icone-192.png" alt="" width="76" height="76" style="border-radius:20px">'+
-    '<div><div style="font-size:21px;font-weight:650">Curral digital</div>'+
+    '<div><div style="font-size:21px;font-weight:650">Meu Gado</div>'+
     '<div style="font-size:14px;color:#a8ad9c;margin-top:4px">Entre na sua conta para abrir os seus lançamentos</div></div>';
   const f=document.createElement('form');
   f.style.cssText='display:flex;flex-direction:column;gap:10px;width:min(330px,100%)';
@@ -491,7 +540,7 @@ window.extraAjustes=function(g){
   }
   linha.append(btn('Salvar backup em arquivo',async()=>{
     const d=new Blob([JSON.stringify(S,null,1)],{type:'application/json'});
-    await (await window.claude.use('downloads')).save({filename:'curral-backup-'+hoje()+'.json',data:d});
+    await (await window.claude.use('downloads')).save({filename:'meugado-backup-'+hoje()+'.json',data:d});
     toast('Backup salvo nos seus arquivos.');
   },'','baixar'));
   c.append(linha);
@@ -603,5 +652,24 @@ window.extraAjustes=function(g){
       'Para abrir em outro celular, instale o app lá e entre com o mesmo e-mail e senha.'));
   }
   g.append(nu);
+
+  const ex=caixa('Informações de fora', navigator.onLine?'com internet agora':'sem internet agora');
+  const lx=el('label');lx.style.cssText='flex-direction:row;align-items:center;gap:9px';
+  const ck=el('input');ck.type='checkbox';ck.checked=!!autoCfg().ligado;ck.style.cssText='width:18px;height:18px';
+  ck.onchange=()=>{window.AUTO_LIGA(ck.checked);toast(ck.checked?'Vai buscar sozinho.':'Só quando você pedir.')};
+  lx.append(ck,el('span',null,'Atualizar a cotação da arroba sozinho quando tiver internet'));
+  ex.append(lx);
+  const te=el('div','tools');
+  te.append(btn('Buscar agora',async()=>{
+    if(!navigator.onLine){toast('Sem internet agora.');return}
+    toast('Procurando a cotação…');await window.ATUALIZA_EXTERNAS(true);
+  },'','web'));
+  ex.append(te);
+  const q=autoCfg().ultima;
+  ex.append(el('p','hint','O app funciona inteiro sem internet: tudo o que você lança no curral fica salvo no '+
+    'aparelho na hora. O que vem de fora — a cotação da arroba — é buscado quando o sinal aparece, '+
+    'no máximo uma vez por dia'+(q?(', última em '+new Date(q).toLocaleString('pt-BR')):'')+
+    '. Precisa da chave da IA guardada acima.'));
+  g.append(ex);
 };
 })();
