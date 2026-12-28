@@ -751,8 +751,18 @@ window.TELA_CONTA=function(v){
   },'primary'));
   if(cfgManual())t2.append(btn('Esquecer',()=>{localStorage.removeItem('curral-nuvem-v1');toast('Esquecido.');render()},'quiet'));
   cx.append(t2);cx.append(saida);
-  cx.append(el('p','hint','A chave anon é pública de propósito: quem protege os seus lançamentos é a regra por conta do '+
-    'banco, que só deixa cada e-mail ver o que é dele.'));
+  const t6=el('div','tools');
+  t6.append(btn('Copiar o SQL de reparo',async()=>{
+    try{
+      const sql=await (await fetch('nuvem.sql?t='+Date.now())).text();
+      await navigator.clipboard.writeText(sql);
+      toast('Copiado. Cole no SQL Editor do Supabase e clique em Run.');
+    }catch(e){window.open('nuvem.sql','_blank')}
+  },'','copiar'));
+  cx.append(t6);
+  cx.append(el('p','hint','Se algum dia o app disser que a conta recusou gravar, copie esse SQL, cole no SQL Editor do '+
+    'seu projeto Supabase e clique em Run: ele recria as regras sem apagar nada. '+
+    'A chave pública é pública de propósito: quem protege os lançamentos é a regra por conta do banco.'));
   av.append(cx);g.append(av);
   if(v&&v.append)v.append(g);
   return g;
