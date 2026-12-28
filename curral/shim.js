@@ -309,32 +309,39 @@ addEventListener('online',()=>setTimeout(comRede,1200));
 
 async function atualizaExternas(forcado){
   const c=autoCfg();
-  if(!forcado&&!c.ligado)return;
-  if(!navigator.onLine)return;
-  if(typeof IA==='undefined'||!IA||!limitesIA||!limitesIA.webSearch)return;
+  if(!forcado&&!c.ligado)return 0;
+  if(!navigator.onLine)return 0;
   const horas=c.ultima?(Date.now()-Date.parse(c.ultima))/3600000:999;
-  if(!forcado&&horas<20)return;
-  porAuto({ultima:new Date().toISOString()});
+  if(!forcado&&horas<6)return 0;
+  let d=null;
   try{
-    const r=await IA.json('Busque na web o valor mais recente do indicador do boi gordo B3/Cepea, '+
-      'em reais por arroba, e responda só este JSON: '+
-      '{"valor":number,"data":"AAAA-MM-DD","praca":"nome curto da fonte"}. '+
-      'Se não achar valor confiável de hoje ou de ontem, responda {"valor":null}.',
-      {webSearch:true,modelTier:'default'});
-    if(!r||!r.valor||!isFinite(r.valor))return;
-    const dia=/^\d{4}-\d{2}-\d{2}$/.test(String(r.data||''))?r.data:hoje();
-    const jaTem=S.cotacoes.some(x=>x.data===dia&&Math.abs(Number(x.valor)-Number(r.valor))<0.01);
-    if(jaTem)return;
-    S.cotacoes.push({id:'auto'+Date.now(),data:dia,valor:Number(r.valor),
-      praca:(String(r.praca||'indicador').slice(0,40))+' · automático'});
-    demo=false;saveLocal();
-    if(typeof render==='function')render();
-    if(typeof toast==='function')toast('Arroba de '+dia.split('-').reverse().join('/')+': R$ '+
-      Number(r.valor).toFixed(2).replace('.',',')+' — atualizada sozinha.');
-  }catch(e){}
+    const r=await fetch('cotacao.json?t='+Date.now(),{cache:'no-store'});
+    if(!r.ok)throw 0;
+    d=await r.json();
+  }catch(e){return 0}
+  if(!d||!Array.isArray(d.serie)||!d.serie.length)return 0;
+  porAuto({ultima:new Date().toISOString(),valor:d.serie[0].valor,dia:d.serie[0].data});
+  const praca=(d.praca||'São Paulo')+' · CEPEA/ESALQ';
+  let novas=0;
+  d.serie.forEach(x=>{
+    if(!x||!x.data||!isFinite(x.valor))return;
+    const i=S.cotacoes.findIndex(y=>y.data===x.data&&/CEPEA/.test(y.praca||''));
+    if(i>=0){if(Math.abs(Number(S.cotacoes[i].valor)-x.valor)>0.009){S.cotacoes[i].valor=x.valor;novas++}return}
+    if(S.cotacoes.some(y=>y.data===x.data&&Math.abs(Number(y.valor)-x.valor)<0.01))return;
+    S.cotacoes.push({id:'cepea'+x.data,data:x.data,valor:x.valor,praca:praca});
+    novas++;
+  });
+  if(!novas)return 0;
+  S.cotacoes.sort((a,b)=>String(a.data).localeCompare(String(b.data)));
+  demo=false;saveLocal();
+  if(typeof render==='function')render();
+  const topo=d.serie[0];
+  if(typeof toast==='function')toast('Arroba '+topo.data.split('-').reverse().join('/')+': R$ '+
+    topo.valor.toFixed(2).replace('.',',')+' (CEPEA) — atualizada sozinha.');
+  return novas;
 }
 window.ATUALIZA_EXTERNAS=atualizaExternas;
-setTimeout(()=>{if(navigator.onLine)atualizaExternas();else semRede()},4000);
+setTimeout(()=>{if(navigator.onLine)atualizaExternas();else semRede()},1500);
 
 /* ---------- conta na nuvem (Supabase) ---------- */
 const NUV='curral-nuvem-v1', SES='curral-sessao-v1', MARCO='curral-marco-v1';
@@ -714,14 +721,19 @@ window.extraAjustes=function(g){
   const te=el('div','tools');
   te.append(btn('Buscar agora',async()=>{
     if(!navigator.onLine){toast('Sem internet agora.');return}
-    toast('Procurando a cotação…');await window.ATUALIZA_EXTERNAS(true);
+    toast('Procurando a cotação…');
+    const n=await window.ATUALIZA_EXTERNAS(true);
+    if(!n)toast('Já está com a cotação mais nova.');
+    else render();
   },'','web'));
   ex.append(te);
   const q=autoCfg().ultima;
-  ex.append(el('p','hint','O app funciona inteiro sem internet: tudo o que você lança no curral fica salvo no '+
-    'aparelho na hora. O que vem de fora — a cotação da arroba — é buscado quando o sinal aparece, '+
-    'no máximo uma vez por dia'+(q?(', última em '+new Date(q).toLocaleString('pt-BR')):'')+
-    '. Precisa da chave da IA guardada acima.'));
+  const q2=autoCfg();
+  ex.append(el('p','hint','O app funciona inteiro sem internet: o que você lança no curral fica salvo no '+
+    'aparelho na hora. A cotação da arroba é o Indicador do Boi Gordo CEPEA/ESALQ, que o app busca sozinho '+
+    'quando pega sinal, várias vezes ao dia'+
+    (q2.valor?(' — última: R$ '+Number(q2.valor).toFixed(2).replace('.',',')+' em '+
+      String(q2.dia||'').split('-').reverse().join('/')):'')+'.'));
   g.append(ex);
 };
 })();

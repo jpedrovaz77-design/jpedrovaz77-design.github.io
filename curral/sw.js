@@ -1,7 +1,7 @@
 /* Curral digital — service worker: o app abre sem internet. */
-const VERSAO="meugado-v6";
+const VERSAO="meugado-v7";
 const ARQUIVOS=['./','./index.html','./shim.js','./echarts.min.js','./manifest.webmanifest',
-  './icone-192.png','./icone-512.png','./icone-maskable.png','./nuvem.sql'];
+  './icone-192.png','./icone-512.png','./icone-maskable.png','./nuvem.sql','./archivo.woff2','./cotacao.json'];
 self.addEventListener('install',e=>{
   e.waitUntil(caches.open(VERSAO).then(c=>c.addAll(ARQUIVOS)).then(()=>self.skipWaiting()));
 });
@@ -12,6 +12,13 @@ self.addEventListener('activate',e=>{
 self.addEventListener('fetch',e=>{
   const u=new URL(e.request.url);
   if(e.request.method!=='GET'||u.origin!==location.origin)return;
+  if(u.pathname.endsWith('/cotacao.json')){            /* preco: rede primeiro, cache so se faltar sinal */
+    e.respondWith(fetch(e.request).then(r=>{
+      if(r&&r.ok)caches.open(VERSAO).then(c=>c.put('./cotacao.json',r.clone()));
+      return r;
+    }).catch(()=>caches.match('./cotacao.json')));
+    return;
+  }
   e.respondWith(
     caches.match(e.request,{ignoreSearch:true}).then(c=>{
       const rede=fetch(e.request).then(r=>{
