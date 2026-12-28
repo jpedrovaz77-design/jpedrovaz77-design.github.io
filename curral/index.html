@@ -2,12 +2,12 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#161a13">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Curral">
 <meta name="description" content="Gestão de gado de corte: peso, arrobas, custo por arroba, sanidade, reprodução, mercado e leilões.">
 <link rel="icon" href="icone-192.png">
@@ -340,22 +340,56 @@ canvas.chart{width:100%;height:164px;display:block}
 
 /* ---------- celular ---------- */
 .fab{display:none}
+/* ---------- barra de abas do celular ---------- */
+.tabbar{display:none}
+.sheetlist{display:flex;flex-direction:column;gap:2px}
+.sheetlist button{display:flex;align-items:center;gap:11px;width:100%;background:none;border:0;
+  padding:12px 10px;border-radius:9px;font-size:15.5px;font-weight:500;color:var(--ink);text-align:left}
+.sheetlist button svg{width:19px;height:19px;flex:0 0 19px;stroke:currentColor;fill:none;stroke-width:1.75;
+  stroke-linecap:round;stroke-linejoin:round;color:var(--ink-3)}
+.sheetlist button[aria-current="page"]{background:var(--sel);font-weight:650}
+.sheetlist button[aria-current="page"] svg{color:var(--ink)}
+.sheetlist .cnt{margin-left:auto;font-size:12px;font-variant-numeric:tabular-nums;color:var(--ink-3);
+  background:var(--ground);padding:2px 8px;border-radius:999px}
+.maistbl{margin-top:14px}
+
 @media (max-width:900px){
   .app{flex-direction:column}
-  .rail{width:auto;flex:none;height:auto;position:static;padding:10px 10px 0;gap:10px}
-  .railnav{flex-direction:row;overflow-x:auto;gap:4px;padding-bottom:9px;margin:0}
-  .railnav button{white-space:nowrap;padding:7px 11px;flex:0 0 auto;width:auto}
-  .railnav button .cnt{display:none}
-  .railfoot{border-top:0;padding:0 0 9px;flex-direction:row;justify-content:space-between;align-items:center}
-  .topbar{padding:12px 14px 10px}
+  .rail{width:auto;flex:none;height:auto;position:static;gap:0;flex-direction:row;align-items:center;
+    justify-content:space-between;padding:calc(env(safe-area-inset-top) + 9px) 14px 9px}
+  .railnav{display:none}
+  .mark .sub{max-width:40vw}
+  .railfoot{border-top:0;padding:0;flex-direction:row;gap:10px;align-items:center;width:auto}
+  .railfoot .row:last-child{display:none}
+  .topbar{padding:11px 14px 9px;top:0}
   .topbar h2{font-size:19px}
-  .content{padding:12px 14px 96px}
+  .topbar .tools{gap:7px}
+  .content{padding:12px 14px calc(92px + env(safe-area-inset-bottom));gap:12px;
+    padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}
   .stat .v{font-size:22px}
-  .tbl .scroll{max-height:none}
-  .tbl .scroll tbody td:first-child,.tbl .scroll thead th:first-child{position:sticky;left:0;z-index:1;background:var(--panel)}
-  .tbl .scroll thead th:first-child{z-index:3;background:var(--panel-2)}
-  .fab{display:inline-flex;position:fixed;right:16px;bottom:16px;z-index:40;box-shadow:var(--shadow);
-    padding:13px 18px;border-radius:999px;font-size:15px}
+  .panel,.tbl{contain:content}
+  .tbl .scroll{max-height:none;-webkit-overflow-scrolling:touch}
+  .fab{display:none}
+  .tabbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:55;background:var(--rail);
+    border-top:1px solid rgba(255,255,255,.1);padding:6px 4px calc(6px + env(safe-area-inset-bottom));
+    justify-content:space-around;align-items:stretch}
+  .tabbar button{flex:1 1 0;min-width:0;background:none;border:0;color:var(--rail-ink-2);
+    display:flex;flex-direction:column;align-items:center;gap:3px;padding:5px 2px 4px;border-radius:9px;
+    font-size:10.5px;font-weight:600;letter-spacing:.01em}
+  .tabbar button svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.7;
+    stroke-linecap:round;stroke-linejoin:round}
+  .tabbar button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .tabbar button[aria-current="page"]{color:var(--tag)}
+  .tabbar button .pt{position:absolute;margin:-3px 0 0 16px;width:5px;height:5px;border-radius:50%;background:var(--tag)}
+  dialog{max-height:88vh}
+  dialog::backdrop{background:rgba(0,0,0,.5)}
+  #dlgMais{align-self:end;margin-bottom:0;width:100%;max-width:none;border-radius:16px 16px 0 0;
+    padding-bottom:env(safe-area-inset-bottom)}
+}
+@media (max-width:420px){
+  .topbar .seg{order:3;width:100%}
+  .topbar .seg button{flex:1 1 0}
+  .topbar .search{min-width:0;flex:1 1 140px}
 }
 </style>
 </head>
@@ -381,6 +415,12 @@ canvas.chart{width:100%;height:164px;display:block}
   </main>
 </div>
 <button class="btn primary fab" id="fab" type="button">Lançar</button>
+<nav class="tabbar" id="tabbar" aria-label="Seções"></nav>
+
+<dialog id="dlgMais" aria-label="Todas as seções">
+  <header><h3>Ir para</h3><button class="iconbtn" id="maisX" type="button" aria-label="Fechar"></button></header>
+  <div class="body"><div class="sheetlist" id="maisLista"></div></div>
+</dialog>
 <div class="toasts" id="toasts"></div>
 
 <dialog id="dlgImg">
@@ -445,6 +485,7 @@ const I={
   camera:'M4 8.5h3.2l1.5-2.3h6.6l1.5 2.3H20v10H4zM12 16.4a3.4 3.4 0 1 0 0-6.8 3.4 3.4 0 0 0 0 6.8',
   nota:'M6 3.2h9.5L19 6.8V20.8H6zM15 3.2v4h4M9 11h7M9 14.5h7M9 18h4',
   lupa:'M11 17.5a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13M19.5 19.5 15.6 15.6',
+  mais2:'M5.5 12h.01M12 12h.01M18.5 12h.01',
   web:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M3.2 9.5h17.6M3.2 14.5h17.6M12 3.2c2.2 2.4 3.4 5.5 3.4 8.8S14.2 18.4 12 20.8c-2.2-2.4-3.4-5.5-3.4-8.8S9.8 5.6 12 3.2'
 };
 function ico(n,cls){
@@ -459,7 +500,7 @@ const COLS=['lotes','animais','pesagens','nutricao','sanidade','reproducao','des
 let S={lotes:[],animais:[],pesagens:[],nutricao:[],sanidade:[],reproducao:[],despesas:[],vendas:[],cotacoes:[],leiloes:[],
        config:{fazenda:'',rendimento:52,metaPeso:540,precoDesejado:0}};
 let DB=null, demo=false, carregando=true, rota='painel', flashId=null, editando=null;
-let ui={busca:'',periodo:'tudo',ordem:{}};
+let ui={busca:'',periodo:'tudo',ordem:{},mostra:{}};
 
 function dadosDemo(){
   const L=[{id:'l1',nome:'Lote 1 — Recria',pasto:'Pasto Baixada',categoria:'Garrote',qtd:48,dataEntrada:'2026-06-10',pesoEntrada:268,obs:''},
@@ -819,6 +860,8 @@ function abrir(col,id){
   $('#dlg').showModal();
   setTimeout(()=>box.querySelector('input,select')?.focus(),20);
 }
+$('#maisX').append(ico('x'));
+$('#maisX').onclick=()=>$('#dlgMais').close();
 $('#imgFechar').onclick=()=>$('#dlgImg').close();
 $('#imgApagar').onclick=()=>{
   if(fotoAberta&&fotoAberta.aoRemover)fotoAberta.aoRemover(fotoAberta.id);
@@ -935,7 +978,9 @@ function tabela(id,cols,rows,op){
   });
   th.append(tr);t.append(th);
   const tb=el('tbody');
-  rows.forEach(r=>{
+  const limite=MIUDO()?(ui.mostra[id]||60):rows.length;
+  const visiveis=rows.slice(0,limite);
+  visiveis.forEach(r=>{
     const row=el('tr');
     if(flashId&&r.id===flashId)row.className='flash';
     cols.forEach(c=>{
@@ -946,6 +991,13 @@ function tabela(id,cols,rows,op){
     tb.append(row);
   });
   t.append(tb);
+  if(visiveis.length<rows.length){
+    const fr=el('tr'),td=el('td');td.colSpan=cols.length;td.style.textAlign='center';
+    const b=btn('Mostrar mais '+Math.min(60,rows.length-visiveis.length)+' de '+rows.length,()=>{
+      ui.mostra[id]=limite+60;render();
+    },'quiet');
+    td.append(b);fr.append(td);tb.append(fr);
+  }
   if(op.totais){
     const tf=el('tfoot'),fr=el('tr');
     cols.forEach((c,i)=>{const td=el('td',c.r?'r':'');
@@ -1050,8 +1102,12 @@ function botaoNota(id,rotulo){
 }
 
 /* ===================== gráficos ===================== */
-let graficos=[];
-function limpaGraficos(){graficos.forEach(g=>{try{g.dispose()}catch(e){}});graficos=[]}
+let graficos=[],vigias=[];
+const MIUDO=()=>window.matchMedia('(max-width:900px)').matches;
+function limpaGraficos(){
+  vigias.forEach(v=>{try{v.disconnect()}catch(e){}});vigias=[];
+  graficos.forEach(g=>{try{g.dispose()}catch(e){}});graficos=[];
+}
 function cores(){
   const cs=getComputedStyle(document.body),g=n=>cs.getPropertyValue(n).trim();
   return{ink:g('--ink'),ink2:g('--ink-2'),ink3:g('--ink-3'),line:g('--line'),line2:g('--line-2'),
@@ -1068,13 +1124,22 @@ function eixoBase(c){
 }
 function grafico(alt,monta){
   const d=el('div','cht');d.style.height=alt+'px';
-  requestAnimationFrame(()=>{
-    if(!window.echarts||!d.isConnected)return;
+  let feito=false;
+  const desenha=()=>{
+    if(feito||!window.echarts||!d.isConnected)return;
+    feito=true;
     let inst;try{inst=echarts.init(d,null,{renderer:'canvas'})}catch(e){return}
-    try{inst.setOption(monta(cores()))}catch(e){}
+    try{inst.setOption({animation:!MIUDO(),...monta(cores())})}catch(e){}
     graficos.push(inst);
-    try{new ResizeObserver(()=>{try{inst.resize()}catch(e){}}).observe(d)}catch(e){}
-  });
+    try{const ro=new ResizeObserver(()=>{try{inst.resize()}catch(e){}});ro.observe(d);vigias.push(ro)}catch(e){}
+  };
+  try{
+    const io=new IntersectionObserver(es=>{
+      if(es.some(e=>e.isIntersecting)){desenha();try{io.disconnect()}catch(e){}}
+    },{rootMargin:'220px 0px'});
+    requestAnimationFrame(()=>{if(d.isConnected)io.observe(d);else desenha()});
+    vigias.push(io);
+  }catch(e){requestAnimationFrame(desenha)}
   return d;
 }
 const mesBR=d=>{const[a,m]=String(d).split('-');return m+'/'+String(a).slice(2)};
@@ -1280,8 +1345,9 @@ function barraComando(){
   const ia=el('div','ia');ia.append(ico('ia'));c.append(ia);
   const campo=el('div','campo');
   const ta=el('textarea');ta.id='cmdTxt';ta.rows=1;
-  ta.placeholder=IA?'Escreva ou fale o que aconteceu hoje: “pesei o lote 2, média 512 quilos”':
-    'Lançamento rápido — escolha o tipo no botão ao lado';
+  ta.placeholder=IA?(MIUDO()?'Fale ou escreva o que aconteceu hoje':
+      'Escreva ou fale o que aconteceu hoje: “pesei o lote 2, média 512 quilos”')
+    :(MIUDO()?'Lançamento rápido':'Lançamento rápido — escolha o tipo no botão ao lado');
   ta.addEventListener('input',()=>{ta.style.height='auto';ta.style.height=Math.min(110,ta.scrollHeight)+'px'});
   ta.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();enviarCmd()}});
   campo.append(ta);
@@ -1549,6 +1615,44 @@ function navegacao(){
     b.onclick=()=>{rota=k;ui.busca='';location.hash=k;salvaUi();render()};
     n.append(b);
   });
+}
+const ABAS=['painel','rebanho','animais','mercado'];
+function irPara(k){
+  if(rota===k&&k!=='painel')return;
+  rota=k;ui.busca='';location.hash=k;salvaUi();
+  const c=$('#view');if(c)c.scrollTop=0;
+  window.scrollTo(0,0);
+  render();
+}
+function abas(){
+  const n=$('#tabbar');if(!n)return;
+  n.textContent='';
+  const fora=!ABAS.includes(rota);
+  ABAS.forEach(k=>{
+    const [,rot]=TELAS.find(t=>t[0]===k);
+    const b=el('button');b.type='button';
+    b.append(ico(k),el('span',null,rot));
+    if(k===rota)b.setAttribute('aria-current','page');
+    b.onclick=()=>irPara(k);
+    n.append(b);
+  });
+  const m=el('button');m.type='button';
+  m.append(ico('mais2'),el('span',null,'Mais'));
+  if(fora){m.setAttribute('aria-current','page');m.append(el('i','pt'))}
+  m.onclick=abrirMais;
+  n.append(m);
+}
+function abrirMais(){
+  const L=$('#maisLista');L.textContent='';
+  TELAS.forEach(([k,rot,cnt])=>{
+    const b=el('button');b.type='button';
+    b.append(ico(k),el('span',null,rot));
+    const c=cnt&&cnt();if(c)b.append(el('span','cnt',INT(c)));
+    if(k===rota)b.setAttribute('aria-current','page');
+    b.onclick=()=>{$('#dlgMais').close();irPara(k)};
+    L.append(b);
+  });
+  $('#dlgMais').showModal();
 }
 function topo(titulo,sub,opc){
   const t=$('#topbar');t.textContent='';
@@ -2184,8 +2288,10 @@ const TOPO={
   ajustes:()=>['Ajustes','Parâmetros, backup e as fórmulas de cada conta.',{}]
 };
 function render(){
+  if(!ui.mostra)ui.mostra={};
   limpaGraficos();
   navegacao();
+  abas();
   $('#fazenda').textContent=S.config.fazenda||'gestão de gado de corte';
   const t=(TOPO[rota]||TOPO.painel)();
   topo(t[0],t[1],t[2]);
