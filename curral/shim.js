@@ -162,6 +162,129 @@ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();convite=e})
 window.podeInstalar=()=>!!convite;
 window.instalar=async()=>{if(!convite)return false;convite.prompt();const r=await convite.userChoice;convite=null;return r&&r.outcome==='accepted'};
 
+/* ---------- cofre: senha de abertura, dados embaralhados no aparelho ---------- */
+const DADOS='curral-digital-v1', COFRE='curral-cofre-v1';
+let senhaViva=null;
+window.COFRE_ATIVO=()=>!!localStorage.getItem(COFRE);
+const te=new TextEncoder(), td=new TextDecoder();
+const b64e=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
+const b64d=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
+async function derivar(senha,sal){
+  const base=await crypto.subtle.importKey('raw',te.encode(senha),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt:sal,iterations:310000,hash:'SHA-256'},
+    base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
+async function cifrar(texto,senha,salExistente){
+  const sal=salExistente||crypto.getRandomValues(new Uint8Array(16));
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const k=await derivar(senha,sal);
+  const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},k,te.encode(texto));
+  return {v:1,sal:b64e(sal),iv:b64e(iv),ct:b64e(ct)};
+}
+async function decifrar(pac,senha){
+  const k=await derivar(senha,b64d(pac.sal));
+  const txt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64d(pac.iv)},k,b64d(pac.ct));
+  return td.decode(txt);
+}
+window.COFRE_GRAVA=function(texto){
+  if(!senhaViva)return false;
+  const pac=JSON.parse(localStorage.getItem(COFRE)||'{}');
+  cifrar(texto,senhaViva,pac.sal?b64d(pac.sal):null)
+    .then(novo=>{try{localStorage.setItem(COFRE,JSON.stringify(novo))}catch(e){}});
+  return true;
+};
+function aplica(texto){
+  try{
+    const o=JSON.parse(texto);
+    COLS.forEach(c=>{if(Array.isArray(o[c]))S[c]=o[c]});
+    if(o.config)S.config={...S.config,...o.config};
+  }catch(e){}
+  demo=false;
+  if(typeof render==='function')render();
+}
+
+/* tela de bloqueio */
+function telaBloqueio(){
+  const d=document.createElement('div');
+  d.id='trava';
+  d.style.cssText='position:fixed;inset:0;z-index:2147483000;background:#161a13;color:#f3f1e9;display:flex;'+
+    'flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:28px 22px;'+
+    'font-family:Archivo,system-ui,sans-serif;text-align:center';
+  d.innerHTML='<img src="icone-192.png" alt="" width="76" height="76" style="border-radius:20px">'+
+    '<div><div style="font-size:21px;font-weight:650;letter-spacing:-.01em">Curral digital</div>'+
+    '<div id="travaSub" style="font-size:14px;color:#a8ad9c;margin-top:4px">Digite a sua senha para entrar</div></div>';
+  const f=document.createElement('form');
+  f.style.cssText='display:flex;flex-direction:column;gap:10px;width:min(320px,100%)';
+  const i=document.createElement('input');
+  i.type='password';i.autocomplete='current-password';i.placeholder='Senha';i.setAttribute('aria-label','Senha');
+  i.style.cssText='padding:13px 14px;border-radius:11px;border:1px solid rgba(255,255,255,.18);'+
+    'background:rgba(255,255,255,.06);color:#f3f1e9;font-size:16px;text-align:center';
+  const b=document.createElement('button');
+  b.type='submit';b.textContent='Entrar';
+  b.style.cssText='padding:13px 14px;border-radius:11px;border:0;background:#f2b705;color:#161a13;'+
+    'font-size:16px;font-weight:700';
+  const erro=document.createElement('div');
+  erro.style.cssText='font-size:13.5px;color:#e4705f;min-height:18px';
+  const sair=document.createElement('button');
+  sair.type='button';sair.textContent='Esqueci a senha';
+  sair.style.cssText='background:none;border:0;color:#a8ad9c;font-size:13px;text-decoration:underline;padding:6px';
+  sair.onclick=()=>{
+    if(!confirm('Sem a senha não há como abrir os lançamentos: eles ficam embaralhados neste aparelho. '+
+      'Quer apagar tudo e começar do zero?'))return;
+    if(!confirm('Tem certeza? Isto apaga os lançamentos deste aparelho e não tem volta.'))return;
+    localStorage.removeItem(COFRE);localStorage.removeItem(DADOS);location.reload();
+  };
+  f.append(i,b,erro,sair);d.append(f);
+  f.onsubmit=async ev=>{
+    ev.preventDefault();
+    b.disabled=true;b.textContent='Abrindo…';erro.textContent='';
+    try{
+      const pac=JSON.parse(localStorage.getItem(COFRE));
+      const texto=await decifrar(pac,i.value);
+      senhaViva=i.value;
+      aplica(texto);
+      d.remove();
+    }catch(e){
+      erro.textContent='Senha errada. Tente de novo.';
+      b.disabled=false;b.textContent='Entrar';i.select();
+    }
+  };
+  document.body.append(d);
+  setTimeout(()=>i.focus(),120);
+}
+if(window.COFRE_ATIVO()){
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',telaBloqueio);
+  else telaBloqueio();
+}
+
+window.LIGA_SENHA=async function(senha){
+  try{
+    const texto=JSON.stringify(S);
+    const pac=await cifrar(texto,senha);
+    localStorage.setItem(COFRE,JSON.stringify(pac));
+    localStorage.removeItem(DADOS);
+    senhaViva=senha;
+    return true;
+  }catch(e){return false}
+};
+window.TROCA_SENHA=async function(velha,nova){
+  try{
+    const pac=JSON.parse(localStorage.getItem(COFRE));
+    const texto=await decifrar(pac,velha);
+    localStorage.setItem(COFRE,JSON.stringify(await cifrar(texto,nova)));
+    senhaViva=nova;return true;
+  }catch(e){return false}
+};
+window.TIRA_SENHA=async function(velha){
+  try{
+    const pac=JSON.parse(localStorage.getItem(COFRE));
+    const texto=await decifrar(pac,velha);
+    localStorage.setItem(DADOS,texto);
+    localStorage.removeItem(COFRE);
+    senhaViva=null;return true;
+  }catch(e){return false}
+};
+
 /* ---------- bloco extra dos Ajustes (só no app instalado) ---------- */
 window.extraAjustes=function(g){
   const c=caixa('Este app no seu celular','memória no aparelho, funciona sem sinal');
@@ -201,5 +324,46 @@ window.extraAjustes=function(g){
     'A chave fica guardada só neste aparelho e é usada direto entre o seu celular e a Anthropic. '+
     'Você cria a sua em console.anthropic.com, e o uso é cobrado na sua conta de API.'));
   g.append(k);
+
+  const seg=caixa('Senha de abertura', window.COFRE_ATIVO()?'ligada neste aparelho':'desligada');
+  const campo=(rot,id)=>{const l=el('label');l.append(el('span',null,rot));
+    const i=el('input');i.type='password';i.id=id;i.autocomplete='new-password';l.append(i);return l};
+  if(!window.COFRE_ATIVO()){
+    const fm=el('div','form');fm.append(campo('Nova senha','sen1'),campo('Repita a senha','sen2'));
+    seg.append(fm);
+    const t=el('div','tools');
+    t.append(btn('Ligar a senha',async()=>{
+      const a=document.getElementById('sen1').value, b=document.getElementById('sen2').value;
+      if(a.length<4){toast('Use pelo menos 4 caracteres.');return}
+      if(a!==b){toast('As duas senhas estão diferentes.');return}
+      if(!confirm('Importante: sem esta senha não há como abrir os seus lançamentos neste aparelho, '+
+        'porque eles passam a ficar embaralhados. Guarde a senha e salve um backup. Posso ligar?'))return;
+      const ok=await window.LIGA_SENHA(a);
+      toast(ok?'Senha ligada. Da próxima vez que abrir, ela será pedida.':'Não consegui ligar a senha.');
+      render();
+    },'primary'));
+    seg.append(t);
+    seg.append(el('p','hint','Com a senha ligada, os lançamentos são guardados embaralhados neste aparelho '+
+      '(AES-256) e só abrem com ela. Ninguém, nem eu, consegue recuperá-la: salve um backup antes.'));
+  }else{
+    const t=el('div','tools');
+    t.append(btn('Trocar a senha',async()=>{
+      const v=prompt('Senha atual:');if(v==null)return;
+      const n=prompt('Nova senha (mínimo 4):');if(n==null)return;
+      if(n.length<4){toast('Use pelo menos 4 caracteres.');return}
+      const ok=await window.TROCA_SENHA(v,n);
+      toast(ok?'Senha trocada.':'Senha atual errada.');
+    },'primary'));
+    t.append(btn('Desligar a senha',async()=>{
+      const v=prompt('Senha atual, para desligar:');if(v==null)return;
+      const ok=await window.TIRA_SENHA(v);
+      toast(ok?'Senha desligada. O app abre direto.':'Senha errada.');
+      if(ok)render();
+    },'quiet'));
+    seg.append(t);
+    seg.append(el('p','hint','A senha é pedida toda vez que o app abre. Os lançamentos ficam embaralhados '+
+      'no aparelho enquanto ela está ligada.'));
+  }
+  g.append(seg);
 };
 })();
