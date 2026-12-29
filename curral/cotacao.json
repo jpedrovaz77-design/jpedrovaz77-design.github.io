@@ -3,8 +3,15 @@
  "praca": "Sao Paulo",
  "unidade": "R$ por arroba",
  "fonte": "https://www.cepea.org.br/br/indicador/boi-gordo.aspx",
- "atualizado": "2026-12-29T13:10:26+00:00",
+ "atualizado": "2026-12-29T22:16:35+00:00",
  "serie": [
+  {
+   "data": "2026-12-29",
+   "valor": 397.35,
+   "varDia": 0.34,
+   "varMes": -0.19,
+   "dolar": 70.06
+  },
   {
    "data": "2026-12-28",
    "valor": 396.0,
@@ -53,13 +60,6 @@
    "varDia": -0.05,
    "varMes": -0.95,
    "dolar": 68.2
-  },
-  {
-   "data": "2026-12-15",
-   "valor": 394.5,
-   "varDia": -0.01,
-   "varMes": -0.9,
-   "dolar": 68.3
   }
  ]
 }
