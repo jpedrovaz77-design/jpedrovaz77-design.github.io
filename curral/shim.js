@@ -588,7 +588,10 @@ function limpaExemplo(){
     S[k]=S[k].filter(x=>{
       const m=porId[x && x.id];
       if(!m)return true;
-      if(JSON.stringify(x)===JSON.stringify(m))return false;      /* igualzinho ao exemplo */
+      /* ids do exemplo sao fixos e curtos (l1, p3, a4...); o app gera ids longos,
+         entao qualquer registro com um desses ids veio do exemplo */
+      if(/^[a-z]{1,2}\d{1,2}$/.test(String(x.id)))return false;
+      if(JSON.stringify(x)===JSON.stringify(m))return false;
       if(texto(x)&&texto(x)===texto(m)&&String(x.data||'')===String(m.data||''))return false;
       return true;
     });

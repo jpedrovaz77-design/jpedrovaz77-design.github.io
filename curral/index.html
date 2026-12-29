@@ -2236,15 +2236,24 @@ function restaurar(){
   editando=null;
   $('#dlgTitle').textContent='Restaurar de um backup';
   const box=$('#dlgFields');box.className='fields';box.textContent='';
-  const lab=el('label','wide');lab.append(el('span',null,'Cole aqui o texto do backup (JSON)'));
-  const ta=el('textarea');ta.rows=8;ta.id='bkp';ta.required=true;lab.append(ta);box.append(lab);
+  const lf=el('label','wide');lf.append(el('span',null,'Escolha o arquivo de backup'));
+  const fi=el('input');fi.type='file';fi.accept='application/json,.json';fi.id='bkpArq';lf.append(fi);box.append(lf);
+  const lab=el('label','wide');lab.append(el('span',null,'Ou cole aqui o texto do backup (JSON)'));
+  const ta=el('textarea');ta.rows=6;ta.id='bkp';lab.append(ta);box.append(lab);
+  fi.addEventListener('change',async()=>{
+    const f=fi.files&&fi.files[0];if(!f)return;
+    try{ta.value=await f.text();toast('Arquivo lido. Toque em Restaurar.')}
+    catch(e){toast('Não consegui ler esse arquivo.')}
+  });
   box.append(el('p','hint','Substitui tudo o que está na tela pelos dados do backup.'));
   $('#dlgOk').textContent='Restaurar';$('#dlgOk').style.display='';
   const form=$('#form');
   const h=ev=>{
     form.removeEventListener('submit',h);
     try{
-      const o=JSON.parse($('#bkp').value.trim());
+      const bruto=($('#bkp').value||'').trim();
+      if(!bruto)throw new Error('vazio');
+      const o=JSON.parse(bruto);
       COLS.forEach(c=>{if(Array.isArray(o[c]))S[c]=o[c]});
       if(o.config)S.config={...S.config,...o.config};
       demo=false;saveLocal();render();toast('Backup restaurado. Guardando na conta…');salvarTudo();
