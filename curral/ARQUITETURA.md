@@ -52,3 +52,22 @@ original mudar, o build falha em vez de gerar um app quebrado.
 Nenhum segredo mora aqui. A chave `anon` do Supabase é pública por desenho; quem protege os
 lançamentos é a regra por conta no banco (`nuvem.sql`). A chave da Anthropic, se usada para
 ler nota fiscal por foto, fica só no aparelho do produtor.
+
+## O vigia (conferencia automatica diaria)
+
+`.github/workflows/vigia.yml` roda todo dia as 09:40 de Brasilia, sozinho:
+
+1. `curral/cotacao.py` atualiza a arroba. Se o CEPEA falhar, ele tenta de novo tres
+   vezes e depois tenta um espelho em texto da mesma pagina.
+2. `curral/vigia.mjs` abre o app publicado num Chrome de verdade (tela de iPhone) e
+   confere: todo arquivo do app responde, a tela de entrar aparece, a cotacao chega
+   sozinha, as 13 telas abrem com conteudo, nada fica cortado de lado, um lancamento
+   e guardado e o app ainda abre depois de uma recarga sem internet.
+3. Conserta sozinho o que e deterministico: arquivo do app que ficou de fora da lista
+   offline do `sw.js` (adiciona e sobe a versao do cache) e cotacao desatualizada.
+4. Publica o que mudou com a mensagem `vigia: ...` e grava `curral/saude.json`.
+5. Se sobrar algo que ele nao resolve, `curral/vigia-aviso.sh` abre um aviso (issue)
+   no repositorio e fecha sozinho quando o problema some.
+
+Para rodar na hora: aba Actions do repositorio, "Vigia do Meu Gado", Run workflow.
+Nada fora de `curral/` e tocado.
